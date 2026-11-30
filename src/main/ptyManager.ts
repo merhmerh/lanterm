@@ -8,6 +8,9 @@ const BATCH_MS = 5;
 const BATCH_MAX_BYTES = 64 * 1024;
 const OSC_TAIL_MAX = 4096;
 const OSC_RE = /\x1b\](7|133|1337);([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
+/** Start a replacement spare this long after one is used (don't compete with the pane). */
+const SPARE_REFILL_MS = 1500;
+const SPARE_PREBUFFER_MAX = 64 * 1024;
 
 /** Shell-integration-derived runtime info for one pane (used by the idle monitor). */
 export interface PaneRuntime {
@@ -20,11 +23,15 @@ export interface PaneRuntime {
 }
 
 interface Session extends PaneRuntime {
+  /** Pane id, or null while the session is an unassigned spare. */
+  paneId: string | null;
   proc: pty.IPty;
   job: WinJob | null;
   buffer: string;
   timer: NodeJS.Timeout | null;
   oscTail: string;
+  /** Spare only: true once the spare script is waiting for its folder. */
+  spareReady: boolean;
 }
 
 export interface PtyEvents {
@@ -33,56 +40,38 @@ export interface PtyEvents {
   cwd(paneId: string, cwd: string): void;
 }
 
+type PsExe = 'pwsh' | 'powershell';
+
+const debug = process.env['MYTERM_DEBUG'] ? (...a: unknown[]) => console.log('[pty]', ...a) : () => {};
+
 export class PtyManager {
   private sessions = new Map<string, Session>();
+  /**
+   * Pre-warmed PowerShell processes (profile, PSReadLine and prompt already loaded), one per
+   * PowerShell flavour that has been used. A new PowerShell pane adopts one and shows its prompt
+   * almost instantly instead of paying PowerShell's ~0.5 s+ startup.
+   */
+  private spares = new Map<PsExe, Session>();
+  private refillTimers = new Map<PsExe, NodeJS.Timeout>();
+  private disposed = false;
 
   constructor(private events: PtyEvents) {}
 
   spawn(paneId: string, opts: SpawnOptions): void {
     this.kill(paneId);
-    const cmd = buildSpawn(opts.shell, opts.cwd);
-    let proc: pty.IPty;
-    try {
-      proc = pty.spawn(cmd.file, cmd.args, {
-        name: 'xterm-256color',
-        cols: Math.max(1, opts.cols),
-        rows: Math.max(1, opts.rows),
-        cwd: cmd.cwd,
-        env: cmd.env,
-        useConptyDll: true,
-      });
-    } catch (err) {
+    if (opts.shell.type === 'powershell' && this.adoptSpare(paneId, opts.shell.exe, opts)) return;
+    const session = this.start(paneId, opts.shell, opts.cwd, opts.cols, opts.rows, false);
+    if (!session) {
       // Typically a cwd that no longer exists: retry in the home directory.
-      if (!opts.cwd) throw err;
-      return this.spawn(paneId, { ...opts, cwd: '' });
+      if (!opts.cwd) throw new Error('could not start shell');
+      this.start(paneId, opts.shell, '', opts.cols, opts.rows, false);
     }
-    const session: Session = {
-      proc,
-      job: WinJob.forProcess(proc.pid),
-      buffer: '',
-      timer: null,
-      oscTail: '',
-      shell: opts.shell,
-      mark: null,
-      jobs: 0,
-      lastOutput: Date.now(),
-    };
-    this.sessions.set(paneId, session);
+    if (opts.shell.type === 'powershell') this.scheduleSpare(opts.shell.exe);
+  }
 
-    proc.onData((data) => {
-      session.lastOutput = Date.now();
-      this.scanOsc(paneId, session, data);
-      session.buffer += data;
-      if (session.buffer.length >= BATCH_MAX_BYTES) this.flush(paneId, session);
-      else if (!session.timer) session.timer = setTimeout(() => this.flush(paneId, session), BATCH_MS);
-    });
-    proc.onExit(({ exitCode }) => {
-      this.flush(paneId, session);
-      if (this.sessions.get(paneId) !== session) return; // killed on purpose
-      this.sessions.delete(paneId);
-      session.job?.close();
-      this.events.exit(paneId, exitCode);
-    });
+  /** Keep a spare of this PowerShell flavour ready (e.g. the default shell, at startup). */
+  prewarm(shell: ShellKind, delayMs = SPARE_REFILL_MS): void {
+    if (shell.type === 'powershell') this.scheduleSpare(shell.exe, delayMs);
   }
 
   write(paneId: string, data: string): void {
@@ -104,16 +93,15 @@ export class PtyManager {
     const s = this.sessions.get(paneId);
     if (!s) return;
     this.sessions.delete(paneId);
-    if (s.timer) clearTimeout(s.timer);
-    try {
-      s.proc.kill();
-    } catch {
-      // Already gone.
-    }
-    s.job?.close();
+    this.destroy(s);
   }
 
   killAll(): void {
+    this.disposed = true;
+    for (const t of this.refillTimers.values()) clearTimeout(t);
+    this.refillTimers.clear();
+    for (const s of this.spares.values()) this.destroy(s);
+    this.spares.clear();
     for (const id of [...this.sessions.keys()]) this.kill(id);
   }
 
@@ -131,7 +119,116 @@ export class PtyManager {
     return job ? job.activeProcesses() : -1;
   }
 
-  private scanOsc(paneId: string, s: Session, data: string): void {
+  // ---- internals ----
+
+  private start(paneId: string | null, shell: ShellKind, cwd: string, cols: number, rows: number, spare: boolean): Session | null {
+    const cmd = buildSpawn(shell, cwd, spare);
+    let proc: pty.IPty;
+    try {
+      proc = pty.spawn(cmd.file, cmd.args, {
+        name: 'xterm-256color',
+        cols: Math.max(1, cols),
+        rows: Math.max(1, rows),
+        cwd: cmd.cwd,
+        env: cmd.env,
+        useConptyDll: true,
+      });
+    } catch {
+      return null;
+    }
+    const s: Session = {
+      paneId,
+      proc,
+      job: WinJob.forProcess(proc.pid),
+      buffer: '',
+      timer: null,
+      oscTail: '',
+      spareReady: false,
+      shell,
+      mark: null,
+      jobs: 0,
+      lastOutput: Date.now(),
+    };
+    if (paneId) this.sessions.set(paneId, s);
+
+    proc.onData((data) => {
+      s.lastOutput = Date.now();
+      this.scanOsc(s, data);
+      if (s.paneId === null) {
+        // Spare: no terminal is attached yet, so answer ConPTY's startup queries the way xterm.js
+        // would (otherwise ConPTY waits ~3 s for a reply before the shell runs), and drop them
+        // from the held-back output so the pane's terminal doesn't answer them again on adoption.
+        if (/\x1b\[0?c/.test(data)) proc.write('\x1b[?1;2c');
+        if (data.includes('\x1b[6n')) proc.write('\x1b[1;1R');
+        s.buffer += data.replace(/\x1b\[0?c|\x1b\[6n/g, '');
+        if (s.buffer.length > SPARE_PREBUFFER_MAX) s.buffer = s.buffer.slice(-SPARE_PREBUFFER_MAX);
+        return;
+      }
+      s.buffer += data;
+      if (s.buffer.length >= BATCH_MAX_BYTES) this.flush(s);
+      else if (!s.timer) s.timer = setTimeout(() => this.flush(s), BATCH_MS);
+    });
+    proc.onExit(({ exitCode }) => {
+      if (s.paneId === null) {
+        // A spare died before being used: forget it; a later spawn will schedule another.
+        debug('spare exited', exitCode, JSON.stringify(s.buffer.slice(-300)));
+        for (const [exe, sp] of this.spares) if (sp === s) this.spares.delete(exe);
+        s.job?.close();
+        return;
+      }
+      this.flush(s);
+      if (this.sessions.get(s.paneId) !== s) return; // killed on purpose
+      this.sessions.delete(s.paneId);
+      s.job?.close();
+      this.events.exit(s.paneId, exitCode);
+    });
+    return s;
+  }
+
+  private adoptSpare(paneId: string, exe: PsExe, opts: SpawnOptions): boolean {
+    const s = this.spares.get(exe);
+    debug('adopt?', exe, s ? (s.spareReady ? 'ready' : 'not ready') : 'none');
+    if (!s || !s.spareReady) return false;
+    this.spares.delete(exe);
+    s.paneId = paneId;
+    this.sessions.set(paneId, s);
+    try {
+      s.proc.resize(Math.max(1, opts.cols), Math.max(1, opts.rows));
+    } catch {
+      // ignore
+    }
+    // The spare is waiting (no echo) for "<folder>\r"; the prompt follows immediately.
+    s.proc.write(opts.cwd.replace(/[\r\n]/g, '') + '\r');
+    if (s.buffer) this.flush(s);
+    this.scheduleSpare(exe);
+    return true;
+  }
+
+  private scheduleSpare(exe: PsExe, delayMs = SPARE_REFILL_MS): void {
+    if (this.disposed || this.spares.has(exe) || this.refillTimers.has(exe)) return;
+    this.refillTimers.set(
+      exe,
+      setTimeout(() => {
+        this.refillTimers.delete(exe);
+        if (this.disposed || this.spares.has(exe)) return;
+        const s = this.start(null, { type: 'powershell', exe }, '', 120, 30, true);
+        debug('spare started', exe, !!s);
+        if (s) this.spares.set(exe, s);
+      }, delayMs),
+    );
+  }
+
+  private destroy(s: Session): void {
+    if (s.timer) clearTimeout(s.timer);
+    try {
+      s.proc.kill();
+    } catch {
+      // Already gone.
+    }
+    s.job?.close();
+  }
+
+  private scanOsc(s: Session, data: string): void {
     if (!s.oscTail && !data.includes('\x1b]')) return;
     const text = s.oscTail + data;
     s.oscTail = '';
@@ -143,12 +240,16 @@ export class PtyManager {
       const [, code, payload = ''] = m;
       if (code === '7') {
         const cwd = parseOsc7(payload, s.shell);
-        if (cwd) this.events.cwd(paneId, cwd);
+        if (cwd && s.paneId) this.events.cwd(s.paneId, cwd);
       } else if (code === '133') {
         const mark = payload[0];
         if (mark === 'A' || mark === 'B' || mark === 'C' || mark === 'D') s.mark = mark;
-      } else if (code === '1337' && payload.startsWith('myterm-jobs=')) {
-        s.jobs = parseInt(payload.slice(12), 10) || 0;
+      } else if (code === '1337') {
+        if (payload.startsWith('myterm-jobs=')) s.jobs = parseInt(payload.slice(12), 10) || 0;
+        else if (payload === 'myterm-spare-ready') {
+          s.spareReady = true;
+          debug('spare ready');
+        }
       }
     }
     // Keep an unterminated OSC for the next chunk.
@@ -156,14 +257,14 @@ export class PtyManager {
     if (open >= end && text.length - open < OSC_TAIL_MAX) s.oscTail = text.slice(open);
   }
 
-  private flush(paneId: string, s: Session): void {
+  private flush(s: Session): void {
     if (s.timer) {
       clearTimeout(s.timer);
       s.timer = null;
     }
-    if (!s.buffer) return;
+    if (!s.buffer || !s.paneId) return;
     const chunk = s.buffer;
     s.buffer = '';
-    this.events.data(paneId, chunk);
+    this.events.data(s.paneId, chunk);
   }
 }

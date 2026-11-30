@@ -40,5 +40,8 @@ Newest at the bottom. Each entry: decision, alternatives, why.
 ## D11. Renderer owns the UI state; main owns the file
 - **Why:** Layout edits happen in the renderer; cwd updates arrive from main as events and are applied in the renderer. Sending the whole (small) `UiState` on every change, debounced in main, means one writer per field and no patch/merge protocol.
 
+## D13. Pre-warmed spare PowerShell instead of faster spawning
+- **Why:** PowerShell itself needs 150–180 ms (.NET startup) before any profile, and real profiles push it to 0.5 s+ (more on cold disk cache). That can't be optimized from outside the process, so myterm hides it: a spare with the profile already loaded is adopted by the next PowerShell pane. Cost: one idle PowerShell process (~60–80 MB) per flavour in use.
+
 ## D12. Terminals live outside Svelte components
 - **Why:** Splitting a pane moves its leaf into a new split node, which remounts the component. Keeping `Terminal` instances in a registry keyed by pane id means a remount just re-parents a DOM node; shells are never restarted by layout changes.

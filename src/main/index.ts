@@ -126,6 +126,8 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     void listShells(); // warm the WSL distro list
     new IdleMonitor(ptys, () => store.get(), (projectId) => send(IPC.projectSlept, projectId)).start();
+    // Have a warm PowerShell ready for the first new pane (after startup work is done).
+    ptys.prewarm(store.get().settings.defaultShell, 4000);
   });
 
   app.on('before-quit', () => {

@@ -11,13 +11,16 @@ export function integrationDir(): string {
     : join(app.getAppPath(), 'resources', 'shell-integration');
 }
 
-let psEncoded: string | null = null;
-function powershellEncodedCommand(): string {
-  if (psEncoded === null) {
-    const script = readFileSync(join(integrationDir(), 'myterm.ps1'), 'utf8');
-    psEncoded = Buffer.from(script, 'utf16le').toString('base64');
+const psEncoded = new Map<boolean, string>();
+function powershellEncodedCommand(spare: boolean): string {
+  let enc = psEncoded.get(spare);
+  if (!enc) {
+    let script = readFileSync(join(integrationDir(), 'myterm.ps1'), 'utf8');
+    if (spare) script += '\n' + readFileSync(join(integrationDir(), 'myterm-spare.ps1'), 'utf8');
+    enc = Buffer.from(script, 'utf16le').toString('base64');
+    psEncoded.set(spare, enc);
   }
-  return psEncoded;
+  return enc;
 }
 
 // cmd has no hooks, so integration lives in PROMPT: $e = ESC, $P = cwd, $G = '>'.
@@ -31,7 +34,11 @@ export interface SpawnCommand {
   env: Record<string, string>;
 }
 
-export function buildSpawn(shell: ShellKind, cwd: string): SpawnCommand {
+/**
+ * `spare: true` builds a pre-warmed PowerShell that waits for its folder on stdin
+ * (see myterm-spare.ps1 and SparePool).
+ */
+export function buildSpawn(shell: ShellKind, cwd: string, spare = false): SpawnCommand {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
   env['TERM_PROGRAM'] = 'myterm';
@@ -43,7 +50,7 @@ export function buildSpawn(shell: ShellKind, cwd: string): SpawnCommand {
       const file = (shell.exe === 'pwsh' && pwshPath()) || 'powershell.exe';
       return {
         file,
-        args: ['-NoLogo', '-NoExit', '-EncodedCommand', powershellEncodedCommand()],
+        args: ['-NoLogo', '-NoExit', '-EncodedCommand', powershellEncodedCommand(spare)],
         cwd: cwd || home,
         env,
       };
