@@ -1,0 +1,30 @@
+<script lang="ts">
+  type Name = 'splitRight' | 'splitDown' | 'close' | 'more' | 'plus' | 'gear' | 'search' | 'up' | 'down' | 'restart' | 'sleep';
+  let { name, size = 16 }: { name: Name; size?: number } = $props();
+</script>
+
+<svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {#if name === 'splitRight'}
+    <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><line x1="8" y1="2.5" x2="8" y2="13.5" />
+  {:else if name === 'splitDown'}
+    <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><line x1="1.5" y1="8" x2="14.5" y2="8" />
+  {:else if name === 'close'}
+    <path d="M4 4l8 8M12 4l-8 8" />
+  {:else if name === 'more'}
+    <circle cx="3.5" cy="8" r=".6" fill="currentColor" /><circle cx="8" cy="8" r=".6" fill="currentColor" /><circle cx="12.5" cy="8" r=".6" fill="currentColor" />
+  {:else if name === 'plus'}
+    <path d="M8 3v10M3 8h10" />
+  {:else if name === 'gear'}
+    <circle cx="8" cy="8" r="2.2" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" />
+  {:else if name === 'search'}
+    <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" />
+  {:else if name === 'up'}
+    <path d="M4 10l4-4 4 4" />
+  {:else if name === 'down'}
+    <path d="M4 6l4 4 4-4" />
+  {:else if name === 'restart'}
+    <path d="M13 8a5 5 0 1 1-1.5-3.6" /><path d="M13 2.5v3h-3" />
+  {:else if name === 'sleep'}
+    <path d="M12.5 10.2A5.5 5.5 0 0 1 5.8 3.5a5.5 5.5 0 1 0 6.7 6.7z" />
+  {/if}
+</svg>

@@ -32,3 +32,13 @@ Newest at the bottom. Each entry: decision, alternatives, why.
 
 ## D9. Shell integration via OSC 7 + OSC 133, auto-injected
 - **Why:** Windows can't reliably read another process's cwd (and can't see inside WSL at all). Having the shell report cwd and prompt/command state is how VS Code solves it. Must cover PowerShell, cmd, bash, zsh, fish (the user's WSL login shell is fish).
+
+## D10. Job Objects via koffi FFI
+- **Considered:** a custom native addon, `taskkill /T` on close.
+- **Why:** koffi is prebuilt N-API (no compiler needed), works in Electron, and gives real kill-on-close jobs: trees die even if myterm crashes, and the job's process count doubles as the "no child processes" idle check. `taskkill` can't do either.
+
+## D11. Renderer owns the UI state; main owns the file
+- **Why:** Layout edits happen in the renderer; cwd updates arrive from main as events and are applied in the renderer. Sending the whole (small) `UiState` on every change, debounced in main, means one writer per field and no patch/merge protocol.
+
+## D12. Terminals live outside Svelte components
+- **Why:** Splitting a pane moves its leaf into a new split node, which remounts the component. Keeping `Terminal` instances in a registry keyed by pane id means a remount just re-parents a DOM node; shells are never restarted by layout changes.

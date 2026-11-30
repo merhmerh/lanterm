@@ -1,0 +1,6 @@
+# myterm: source the user's .zshenv with their ZDOTDIR, then return to ours.
+__myterm_zdir="$ZDOTDIR"
+ZDOTDIR="$MYTERM_USER_ZDOTDIR"
+[ -f "$ZDOTDIR/.zshenv" ] && . "$ZDOTDIR/.zshenv"
+MYTERM_USER_ZDOTDIR="$ZDOTDIR"
+ZDOTDIR="$__myterm_zdir"

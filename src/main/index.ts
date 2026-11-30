@@ -1,87 +1,139 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
-import { IPC, type SpawnOptions } from '@shared/types';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from 'electron';
+import { IPC, type SpawnOptions, type UiState } from '@shared/types';
+import { IdleMonitor } from './idleMonitor';
 import { PtyManager } from './ptyManager';
+import { listShells } from './shells';
+import { StateStore } from './stateStore';
+import { createMainWindow } from './window';
 
 const isDev = !app.isPackaged;
+const startHidden = process.argv.includes('--hidden');
+
+// Lets tests / a second dev copy use a separate state folder.
+if (process.env['MYTERM_DATA_DIR']) app.setPath('userData', process.env['MYTERM_DATA_DIR']);
+
 let win: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let quitting = false;
+let store: StateStore;
+
+function resource(name: string): string {
+  return app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'resources', name);
+}
+
+function send(channel: string, ...args: unknown[]): void {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
+}
 
 const ptys = new PtyManager({
-  data: (paneId, chunk) => win?.webContents.send(IPC.ptyData, paneId, chunk),
-  exit: (paneId, code) => win?.webContents.send(IPC.ptyExit, paneId, code),
+  data: (paneId, chunk) => send(IPC.ptyData, paneId, chunk),
+  exit: (paneId, code) => send(IPC.ptyExit, paneId, code),
+  cwd: (paneId, cwd) => send(IPC.paneCwd, paneId, cwd),
 });
 
+function showWindow(): void {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function quit(): void {
+  if (quitting) return;
+  quitting = true;
+  store.flush();
+  ptys.killAll();
+  app.quit();
+}
+
+function applyLoginItem(enabled: boolean): void {
+  // Only the installed app registers itself; a dev build would register electron.exe.
+  if (!app.isPackaged) return;
+  app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] });
+}
+
+function createTray(): void {
+  const icon = nativeImage.createFromPath(resource('tray.png'));
+  tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
+  tray.setToolTip('myterm');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Show myterm', click: showWindow },
+      { type: 'separator' },
+      { label: 'Quit', click: quit },
+    ]),
+  );
+  tray.on('click', showWindow);
+}
+
 function createWindow(): void {
-  win = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    show: false,
-    backgroundColor: '#1e1e1e',
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      spellcheck: false,
-    },
+  win = createMainWindow({
+    bounds: store.get().window,
+    isDev,
+    icon: resource('icon.png'),
+    onBoundsChanged: (b) => store.setWindow(b),
   });
-
-  win.once('ready-to-show', () => win?.show());
-
-  const wc = win.webContents;
-  // No zoom: keeps xterm cell metrics stable.
-  wc.setVisualZoomLevelLimits(1, 1);
-  // Never navigate the app window; open links in the default browser.
-  wc.on('will-navigate', (e) => e.preventDefault());
-  wc.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
-    return { action: 'deny' };
+  // Window is shown before any shell spawns: the renderer spawns after it has state.
+  win.once('ready-to-show', () => {
+    if (!startHidden) win?.show();
   });
-  // DevTools only in development (F12).
-  wc.on('before-input-event', (e, input) => {
-    if (isDev && input.type === 'keyDown' && input.key === 'F12') {
-      wc.toggleDevTools();
-      e.preventDefault();
-    }
+  // ✕ hides to the tray; shells keep running. Real quit lives in the tray menu.
+  win.on('close', (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    win?.hide();
   });
-  if (!isDev) wc.on('devtools-opened', () => wc.closeDevTools());
-
+  win.on('session-end', () => store.flush());
   win.on('closed', () => {
     win = null;
-    ptys.killAll();
   });
-
-  if (isDev && process.env['ELECTRON_RENDERER_URL']) void win.loadURL(process.env['ELECTRON_RENDERER_URL']);
-  else void win.loadFile(join(__dirname, '../renderer/index.html'));
 }
 
 function registerIpc(): void {
+  let lastLoginItem: boolean | null = null;
+  ipcMain.handle(IPC.stateGet, () => store.get());
+  ipcMain.on(IPC.stateSave, (_e, ui: UiState) => {
+    store.setUi(ui);
+    const enabled = store.get().settings.startWithWindows;
+    if (enabled !== lastLoginItem) {
+      lastLoginItem = enabled;
+      applyLoginItem(enabled);
+    }
+  });
+  ipcMain.handle(IPC.shellsList, () => listShells());
   ipcMain.handle(IPC.ptySpawn, (_e, paneId: string, opts: SpawnOptions) => ptys.spawn(paneId, opts));
   ipcMain.on(IPC.ptyWrite, (_e, paneId: string, data: string) => ptys.write(paneId, data));
   ipcMain.on(IPC.ptyResize, (_e, paneId: string, cols: number, rows: number) => ptys.resize(paneId, cols, rows));
   ipcMain.on(IPC.ptyKill, (_e, paneId: string) => ptys.kill(paneId));
+  ipcMain.on(IPC.appQuit, quit);
 }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-  });
+  app.on('second-instance', showWindow);
 
   // Removing the application menu removes Electron's default accelerators
   // (Ctrl+R reload, Ctrl+Shift+I, Ctrl+W, Ctrl+±/0 zoom, F11...), so those keys reach the shell.
   Menu.setApplicationMenu(null);
+  app.setAppUserModelId('dev.myterm.app');
 
   void app.whenReady().then(() => {
+    store = new StateStore(app.getPath('userData'));
     registerIpc();
     createWindow();
+    createTray();
+    void listShells(); // warm the WSL distro list
+    new IdleMonitor(ptys, () => store.get(), (projectId) => send(IPC.projectSlept, projectId)).start();
   });
 
-  app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => ptys.killAll());
+  app.on('before-quit', () => {
+    quitting = true;
+    store?.flush();
+    ptys.killAll();
+  });
+  app.on('window-all-closed', () => {
+    // Stay in the tray.
+  });
 }

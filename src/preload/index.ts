@@ -8,6 +8,13 @@ function listen<A extends unknown[]>(channel: string, cb: (...args: A) => void):
 }
 
 const api: MytermApi = {
+  state: {
+    get: () => ipcRenderer.invoke(IPC.stateGet),
+    save: (state) => ipcRenderer.send(IPC.stateSave, state),
+  },
+  shells: {
+    list: () => ipcRenderer.invoke(IPC.shellsList),
+  },
   pty: {
     spawn: (paneId, opts) => ipcRenderer.invoke(IPC.ptySpawn, paneId, opts),
     write: (paneId, data) => ipcRenderer.send(IPC.ptyWrite, paneId, data),
@@ -15,6 +22,15 @@ const api: MytermApi = {
     kill: (paneId) => ipcRenderer.send(IPC.ptyKill, paneId),
     onData: (cb) => listen<[string, string]>(IPC.ptyData, cb),
     onExit: (cb) => listen<[string, number]>(IPC.ptyExit, cb),
+  },
+  pane: {
+    onCwd: (cb) => listen<[string, string]>(IPC.paneCwd, cb),
+  },
+  project: {
+    onSlept: (cb) => listen<[string]>(IPC.projectSlept, cb),
+  },
+  app: {
+    quit: () => ipcRenderer.send(IPC.appQuit),
   },
 };
 

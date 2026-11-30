@@ -6,3 +6,5 @@ release/
 .DS_Store
 .vite/
 *.tsbuildinfo
+.tmp/
+e2e-out/

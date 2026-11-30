@@ -37,6 +37,8 @@ npm run typecheck  # tsc (main/preload/shared) + svelte-check (renderer)
 npm run dist       # build + NSIS installer (electron-builder)
 ```
 
+End-to-end check: `npm run build`, then `node scripts/e2e-cdp.mjs <steps.mjs> <outDir>` launches the built app with a throwaway data dir (`MYTERM_DATA_DIR`) and drives it over CDP (`window.__myterm` exposes the store and a pane text reader). See the header of that script.
+
 From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\myterm; npm run typecheck"`.
 
 Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.myterm`), `src/renderer` (Svelte app), `src/shared` (types + IPC channel names shared by all three). Built with electron-vite.

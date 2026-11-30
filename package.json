@@ -12,6 +12,7 @@
     "dist": "electron-vite build && electron-builder --win --x64"
   },
   "dependencies": {
+    "koffi": "^3.3.8",
     "node-pty": "^1.1.0"
   },
   "devDependencies": {

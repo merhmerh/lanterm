@@ -1,0 +1,166 @@
+import type { Pane, Project, ShellKind, ShellOption, SplitDir, UiState } from '@shared/types';
+import { translateCwd } from '@shared/cwd';
+import { allPanes, findPane, leafOf, newId, removePane, splitPane } from './tree';
+import * as terminals from './terminals';
+
+interface Store {
+  /** Persisted UI state (null until loaded from main). */
+  ui: UiState | null;
+  shells: ShellOption[];
+  /** Projects whose shells are running (or should be). Others are sleeping. */
+  awake: Record<string, boolean>;
+  /** Exit code of panes whose shell has exited. */
+  exited: Record<string, number>;
+  searchPaneId: string | null;
+  settingsOpen: boolean;
+  renamingProjectId: string | null;
+}
+
+export const store: Store = $state({
+  ui: null,
+  shells: [],
+  awake: {},
+  exited: {},
+  searchPaneId: null,
+  settingsOpen: false,
+  renamingProjectId: null,
+});
+
+export function ui(): UiState {
+  if (!store.ui) throw new Error('state not loaded');
+  return store.ui;
+}
+
+export function projectById(id: string | null): Project | undefined {
+  return store.ui?.projects.find((p) => p.id === id);
+}
+
+export function visibleProject(): Project | undefined {
+  return projectById(store.ui?.visibleProjectId ?? null);
+}
+
+export async function init(): Promise<void> {
+  const state = await window.myterm.state.get();
+  const { window: _w, ...rest } = state;
+  store.ui = rest;
+  if (rest.visibleProjectId) store.awake[rest.visibleProjectId] = true;
+
+  window.myterm.pane.onCwd((paneId, cwd) => {
+    for (const p of store.ui?.projects ?? []) {
+      const f = findPane(p.root, paneId);
+      if (f) {
+        if (f.node.pane.cwd !== cwd) f.node.pane.cwd = cwd;
+        return;
+      }
+    }
+  });
+  window.myterm.project.onSlept((projectId) => sleepProject(projectId, false));
+  void window.myterm.shells.list().then((s) => (store.shells = s));
+}
+
+// ---- projects ----
+
+export function showProject(id: string): void {
+  const u = ui();
+  if (!u.projects.some((p) => p.id === id)) return;
+  u.visibleProjectId = id;
+  store.awake[id] = true;
+}
+
+export function addProject(): void {
+  const u = ui();
+  const pane: Pane = { id: newId(), shell: u.settings.defaultShell, cwd: '' };
+  let n = u.projects.length + 1;
+  while (u.projects.some((p) => p.name === `Project ${n}`)) n++;
+  const project: Project = { id: newId(), name: `Project ${n}`, root: leafOf(pane), activePaneId: pane.id };
+  u.projects.push(project);
+  showProject(project.id);
+  store.renamingProjectId = project.id;
+}
+
+export function renameProject(id: string, name: string): void {
+  const p = projectById(id);
+  const trimmed = name.trim();
+  if (p && trimmed) p.name = trimmed;
+}
+
+export function setProjectColor(id: string, color: string | undefined): void {
+  const p = projectById(id);
+  if (!p) return;
+  if (color) p.color = color;
+  else delete p.color;
+}
+
+export function moveProject(id: string, toIndex: number): void {
+  const list = ui().projects;
+  const from = list.findIndex((p) => p.id === id);
+  if (from < 0) return;
+  const to = Math.max(0, Math.min(list.length - 1, toIndex));
+  if (from === to) return;
+  const [p] = list.splice(from, 1);
+  list.splice(to, 0, p!);
+}
+
+export function deleteProject(id: string): void {
+  const u = ui();
+  const idx = u.projects.findIndex((p) => p.id === id);
+  if (idx < 0) return;
+  for (const pane of allPanes(u.projects[idx]!.root)) terminals.dispose(pane.id, { kill: true });
+  u.projects.splice(idx, 1);
+  delete store.awake[id];
+  if (u.visibleProjectId === id) {
+    const next = u.projects[Math.min(idx, u.projects.length - 1)];
+    u.visibleProjectId = next?.id ?? null;
+    if (next) store.awake[next.id] = true;
+  }
+}
+
+/** Stops a project's shells, keeping layout and folders. */
+export function sleepProject(id: string, kill = true): void {
+  const p = projectById(id);
+  if (!p) return;
+  for (const pane of allPanes(p.root)) {
+    terminals.dispose(pane.id, { kill, snapshot: true });
+    delete store.exited[pane.id];
+  }
+  store.awake[id] = false;
+}
+
+// ---- panes ----
+
+export function setActivePane(project: Project, paneId: string): void {
+  if (project.activePaneId !== paneId) project.activePaneId = paneId;
+}
+
+export function split(project: Project, source: Pane, dir: SplitDir, shell?: ShellKind): void {
+  const target = shell ?? source.shell;
+  const pane: Pane = { id: newId(), shell: $state.snapshot(target) as ShellKind, cwd: translateCwd(source.cwd, source.shell, target) };
+  splitPane(project, source.id, dir, pane);
+}
+
+export function closePane(project: Project, paneId: string): void {
+  terminals.dispose(paneId, { kill: true });
+  delete store.exited[paneId];
+  if (store.searchPaneId === paneId) store.searchPaneId = null;
+  removePane(project, paneId);
+}
+
+export function openFirstPane(project: Project, shell: ShellKind): void {
+  const pane: Pane = { id: newId(), shell: $state.snapshot(shell) as ShellKind, cwd: '' };
+  project.root = leafOf(pane);
+  project.activePaneId = pane.id;
+}
+
+export function restartPane(paneId: string): void {
+  delete store.exited[paneId];
+  terminals.restart(paneId);
+}
+
+/** Looks up the live Pane object (shell + current cwd) for spawning. */
+export function paneById(paneId: string): Pane | undefined {
+  for (const p of store.ui?.projects ?? []) {
+    const f = findPane(p.root, paneId);
+    if (f) return f.node.pane;
+  }
+  return undefined;
+}

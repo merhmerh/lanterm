@@ -5,8 +5,22 @@ directories:
 files:
   - out/**
   - package.json
+  - '!node_modules/koffi/{src,doc,vendor,lib}/**'
+  # node-pty: only the win32-x64 prebuild is needed.
+  - '!node_modules/node-pty/prebuilds/!(win32-x64)/**'
+  - '!node_modules/node-pty/{src,deps,third_party,scripts}/**'
 asarUnpack:
   - node_modules/node-pty/**
+  - node_modules/koffi/**
+  - node_modules/@koromix/**
+extraResources:
+  - from: resources/shell-integration
+    to: shell-integration
+  - from: resources/icon.png
+    to: icon.png
+  - from: resources/tray.png
+    to: tray.png
+icon: resources/icon.png
 win:
   target:
     - target: nsis
@@ -15,3 +29,5 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  runAfterFinish: true

@@ -5,6 +5,59 @@ export type ShellKind =
   | { type: 'cmd' }
   | { type: 'wsl'; distro: string };
 
+export interface Pane {
+  id: string;
+  shell: ShellKind;
+  /** Windows path for Windows shells, Linux path for WSL. Empty = home directory. */
+  cwd: string;
+}
+
+export type SplitDir = 'row' | 'column';
+
+export type PaneNode =
+  | { kind: 'split'; id: string; dir: SplitDir; sizes: number[]; children: PaneNode[] }
+  | { kind: 'leaf'; id: string; pane: Pane };
+
+export interface Project {
+  id: string;
+  name: string;
+  color?: string;
+  /** null = project with no panes (shows an "open terminal" button). */
+  root: PaneNode | null;
+  activePaneId: string | null;
+}
+
+export interface Settings {
+  fontFamily: string;
+  fontSize: number;
+  startWithWindows: boolean;
+  defaultShell: ShellKind;
+}
+
+export interface WindowBounds {
+  x?: number;
+  y?: number;
+  width: number;
+  height: number;
+  maximized: boolean;
+}
+
+export interface AppState {
+  version: 1;
+  projects: Project[];
+  visibleProjectId: string | null;
+  settings: Settings;
+  window: WindowBounds;
+}
+
+/** The part of AppState the renderer owns and sends to main on every change. */
+export type UiState = Omit<AppState, 'window'>;
+
+export interface ShellOption {
+  label: string;
+  shell: ShellKind;
+}
+
 export interface SpawnOptions {
   shell: ShellKind;
   cwd: string;
@@ -14,6 +67,13 @@ export interface SpawnOptions {
 
 /** API exposed on `window.myterm` by the preload script. */
 export interface MytermApi {
+  state: {
+    get(): Promise<AppState>;
+    save(state: UiState): void;
+  };
+  shells: {
+    list(): Promise<ShellOption[]>;
+  };
   pty: {
     spawn(paneId: string, opts: SpawnOptions): Promise<void>;
     write(paneId: string, data: string): void;
@@ -22,13 +82,44 @@ export interface MytermApi {
     onData(cb: (paneId: string, chunk: string) => void): () => void;
     onExit(cb: (paneId: string, code: number) => void): () => void;
   };
+  pane: {
+    onCwd(cb: (paneId: string, cwd: string) => void): () => void;
+  };
+  project: {
+    /** Main put a project to sleep (idle rules met); its ptys are already gone. */
+    onSlept(cb: (projectId: string) => void): () => void;
+  };
+  app: {
+    quit(): void;
+  };
 }
 
 export const IPC = {
+  stateGet: 'state:get',
+  stateSave: 'state:save',
+  shellsList: 'shells:list',
   ptySpawn: 'pty:spawn',
   ptyWrite: 'pty:write',
   ptyResize: 'pty:resize',
   ptyKill: 'pty:kill',
   ptyData: 'pty:data',
   ptyExit: 'pty:exit',
+  paneCwd: 'pane:cwd',
+  projectSlept: 'project:slept',
+  appQuit: 'app:quit',
 } as const;
+
+export function shellLabel(shell: ShellKind): string {
+  switch (shell.type) {
+    case 'powershell':
+      return shell.exe === 'pwsh' ? 'PowerShell' : 'Windows PowerShell';
+    case 'cmd':
+      return 'Command Prompt';
+    case 'wsl':
+      return shell.distro;
+  }
+}
+
+export function sameShell(a: ShellKind, b: ShellKind): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}

@@ -1,0 +1,15 @@
+# myterm: source the user's .zshrc, add integration hooks, then hand ZDOTDIR back to the user
+# (so zsh reads their .zlogin itself).
+ZDOTDIR="$MYTERM_USER_ZDOTDIR"
+[ -f "$ZDOTDIR/.zshrc" ] && . "$ZDOTDIR/.zshrc"
+unset MYTERM_USER_ZDOTDIR __myterm_zdir
+zmodload zsh/parameter 2>/dev/null
+
+__myterm_precmd() {
+  local ec=$?
+  printf '\033]133;D;%s\007\033]7;file://%s%s\007\033]1337;myterm-jobs=%s\007\033]133;A\007' \
+    "$ec" "${HOST:-localhost}" "$PWD" "${#jobstates}"
+}
+__myterm_preexec() { printf '\033]133;C\007'; }
+precmd_functions=(__myterm_precmd $precmd_functions)
+preexec_functions+=(__myterm_preexec)

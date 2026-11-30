@@ -37,18 +37,20 @@ interface Project {
   id: string;
   name: string;
   color?: string;
-  root: PaneNode;
-  activePaneId: string;
+  root: PaneNode | null;      // null = project with no panes
+  activePaneId: string | null;
 }
 
 interface AppState {
   version: 1;
   projects: Project[];
   visibleProjectId: string | null;
-  settings: { fontFamily: string; fontSize: number; startWithWindows: boolean };
-  window: { x: number; y: number; width: number; height: number; maximized: boolean };
+  settings: { fontFamily: string; fontSize: number; startWithWindows: boolean; defaultShell: ShellKind };
+  window: { x?: number; y?: number; width: number; height: number; maximized: boolean };
 }
 ```
+
+**Ownership:** the renderer owns everything except `window` (`UiState`) and sends the whole `UiState` to main on every change (`state:save`); main validates it, merges window bounds it tracks itself, and debounces the write. One writer per field, no merge conflicts. Main validates/repairs the file on load (falls back to `state.json.bak`, then defaults).
 
 Runtime-only state (not persisted): pane status (`sleeping | starting | running`), foreground-command flag, background job count, last-output timestamp.
 
@@ -62,12 +64,14 @@ Runtime-only state (not persisted): pane status (`sleeping | starting | running`
 
 ### PtyManager
 - node-pty with `useConptyDll: true` (bundled newer `conpty.dll` + `OpenConsole.exe`).
-- One pty per pane. Each spawned shell is assigned to a **Windows Job Object** with kill-on-close so closing a pane kills the whole tree.
+- One pty per pane. Each spawned shell is assigned to a **Windows Job Object** with kill-on-close so closing a pane kills the whole tree (`winJob.ts`, via the `koffi` FFI — no native build step). The job's active-process count is how the idle monitor detects child processes. If the app crashes, the OS closes the job handles and the trees die too.
+- Scans output for OSC 7 / 133 / 1337 (keeping an unterminated tail across chunks) to track cwd, prompt state and job count.
+- If spawn fails (e.g. saved cwd no longer exists) it retries in the home directory.
 - Output is **batched** (~4–8 ms or size threshold) and sent to the renderer as a single chunk per pane.
 - Spawn commands:
-  - PowerShell: `pwsh.exe` (fallback `powershell.exe`) `-NoLogo -NoExit -Command ". '<integration.ps1>'"`, cwd = pane cwd.
-  - cmd: `cmd.exe /K "<integration.cmd>"` (prompt-based OSC via `PROMPT` env).
-  - WSL: `wsl.exe -d <distro> --cd <linuxPath> -- <shell bootstrap>` — detect the user's login shell and source the matching snippet.
+  - PowerShell: `pwsh.exe` (fallback `powershell.exe`) `-NoLogo -NoExit -EncodedCommand <myterm.ps1>`, cwd = pane cwd. `-EncodedCommand` runs after the user's profile and is not subject to execution policy.
+  - cmd: `cmd.exe` with `PROMPT` = OSC prefix + user's PROMPT (default `$P$G`) + OSC suffix.
+  - WSL: `wsl.exe -d <distro> --cd <linuxPath|~> --exec sh -c '. "$MYTERM_SI/wsl-bootstrap.sh"'` with `MYTERM_SI=<integration dir>` and `WSLENV=MYTERM_SI/p` (WSL translates the path). The bootstrap reads the login shell from `getent passwd` and starts it with the matching snippet: bash `--rcfile`, zsh via a temp `ZDOTDIR` that chains the user's files, fish `-C source`.
 
 ### ShellIntegration
 Injected automatically at spawn; the user never edits a profile.
@@ -82,15 +86,16 @@ Injected automatically at spawn; the user never edits a profile.
 
 Snippets live in `resources/shell-integration/` for: PowerShell (5.1 & 7), cmd, bash, zsh, fish. Each must chain the user's existing prompt rather than replacing it.
 
-For WSL snippets, the script files are reached via `\\wsl$`-independent means (pass content through env var or write to `/tmp` on spawn) — decide during implementation.
+cmd has no pre-exec hook, so it never emits `133;C`; for cmd the idle monitor relies on the job's process count instead.
 
 ### IdleMonitor
-Every 60 s, for each non-visible running project, sleep it if all panes satisfy: at prompt, job count 0, no Windows child processes (checked on the shell PID), and last output > 10 min ago. Sleep = kill ptys, keep layout + cwd, mark `sleeping`.
+Every 60 s, for each non-visible running project, sleep it if all panes satisfy: at prompt, job count 0, no Windows child processes (Job Object process count = 1; skipped for WSL panes, whose children are invisible to Windows), and last output > 10 min ago. Unknown = busy (e.g. no integration mark seen yet). Sleep = kill ptys, keep layout + cwd, notify renderer (`project:slept`). The renderer keeps the last 1000 lines (serialize addon) and replays them above the fresh prompt on wake. `MYTERM_IDLE_MS` / `MYTERM_IDLE_CHECK_MS` env vars shorten the timings for tests.
 
 ### Window / tray
 - Show window ASAP (`ready-to-show`), then spawn visible project's shells.
 - ✕ → `hide()`. Tray: Show / Quit. Quit flushes state and kills all ptys.
-- Autostart via `app.setLoginItemSettings` (`openAsHidden`).
+- Autostart via `app.setLoginItemSettings({ openAtLogin, args: ['--hidden'] })` (installed builds only); `--hidden` skips showing the window.
+- Window bounds/maximized are saved and restored (ignored if off-screen).
 - Block browser accelerators by removing the application menu (`Menu.setApplicationMenu(null)`): Electron's reload/devtools/zoom/close shortcuts all come from the default menu, so without it those keys reach xterm. (`before-input-event` + `preventDefault` would also swallow the key from the page, so it is only used for the dev-only F12 DevTools toggle.) Visual zoom is locked to 1; navigation is blocked and `window.open` of http(s) links goes to the default browser.
 - Single-instance lock: second launch focuses the existing window.
 
@@ -98,16 +103,17 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 
 - **Sidebar**: project list, status dot (running / 💤), add/rename/delete/reorder.
 - **SplitView**: recursive component over `PaneNode`, own lightweight divider drag (no library).
-- **TerminalPane**: one xterm.js `Terminal` per pane, kept alive while the pane's shell runs (even if its project is hidden).
+- **Terminal registry** (`lib/terminals.ts`): one xterm.js `Terminal` per pane, owned outside Svelte components and keyed by pane id. Components (`TerminalHost`) only move the terminal's DOM element in/out, so restructuring the split tree never restarts a shell. Awake projects stay mounted with `display: none` when hidden.
   - Addons: fit, search, web-links, serialize (for optional sleep snapshots), webgl.
   - **WebGL addon is attached only for panes in the visible project**; disposed when the project is hidden to stay under Chromium's ~16 WebGL context cap.
-- Pane header: shell label, cwd, Split right / Split down / shell picker / close.
+- Pane header: shell label, cwd, Split right / Split down / ⋯ menu (split with a chosen shell, find, restart, clear, close) / close.
+- Splitting across Windows ↔ WSL translates the cwd (`C:\x` ↔ `/mnt/c/x`, `shared/cwd.ts`).
 
 ## IPC surface (keep small)
 
-Renderer → main: `state:get`, `state:update(patch)`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `shells:list` (incl. WSL distros).
+Renderer → main: `state:get`, `state:save(uiState)`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `shells:list` (incl. WSL distros, docker-desktop hidden), `app:quit`.
 
-Main → renderer: `pty:data(paneId, chunk)`, `pty:exit(paneId, code)`, `pane:cwd(paneId, cwd)`, `pane:status(paneId, status)`.
+Main → renderer: `pty:data(paneId, chunk)`, `pty:exit(paneId, code)`, `pane:cwd(paneId, cwd)`, `project:slept(projectId)`.
 
 Channel names and the `window.myterm` API type live in `src/shared/types.ts`.
 
