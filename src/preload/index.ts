@@ -20,6 +20,8 @@ const api: MytermApi = {
     write: (paneId, data) => ipcRenderer.send(IPC.ptyWrite, paneId, data),
     resize: (paneId, cols, rows) => ipcRenderer.send(IPC.ptyResize, paneId, cols, rows),
     kill: (paneId) => ipcRenderer.send(IPC.ptyKill, paneId),
+    pasteMode: (paneId) => ipcRenderer.invoke(IPC.ptyPasteMode, paneId),
+    pasteNative: (paneId) => ipcRenderer.send(IPC.ptyPasteNative, paneId),
     onData: (cb) => listen<[string, string]>(IPC.ptyData, cb),
     onExit: (cb) => listen<[string, number]>(IPC.ptyExit, cb),
   },
@@ -31,6 +33,10 @@ const api: MytermApi = {
   },
   app: {
     quit: () => ipcRenderer.send(IPC.appQuit),
+  },
+  clipboard: {
+    readText: () => ipcRenderer.invoke(IPC.clipboardRead),
+    writeText: (text) => ipcRenderer.send(IPC.clipboardWrite, text),
   },
 };
 

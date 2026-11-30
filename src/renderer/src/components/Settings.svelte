@@ -66,6 +66,11 @@
     </label>
 
     <label class="check">
+      <input type="checkbox" bind:checked={s.copyOnSelect} />
+      <span>Copy text as soon as it is selected</span>
+    </label>
+
+    <label class="check">
       <input type="checkbox" bind:checked={s.startWithWindows} />
       <span>Start with Windows (hidden in the tray)</span>
     </label>

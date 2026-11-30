@@ -13,6 +13,12 @@ if (-not $global:__myterm_loaded) {
     if (-not $cmd) { return }
     $global:__myterm_origReadLine = $cmd.ScriptBlock
     $global:__myterm_readLineWrapped = $true
+    # Private chord myterm sends to paste: PSReadLine's own Paste inserts multi-line text as one
+    # editable command instead of running each line. Announce it so myterm knows it's available.
+    try {
+      Set-PSReadLineKeyHandler -Chord 'Ctrl+Shift+F12' -Function Paste -ErrorAction Stop
+      [Console]::Write("$([char]27)]1337;myterm-paste=psreadline$([char]7)")
+    } catch { }
     function global:PSConsoleHostReadLine {
       $line = & $global:__myterm_origReadLine
       [Console]::Write("$([char]27)]133;C$([char]7)")

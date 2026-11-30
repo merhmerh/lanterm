@@ -56,7 +56,8 @@ Optional (later): snapshot the last ~1000 lines of each pane on sleep and show t
 - **Start with Windows** (hidden in tray) — toggle in settings, default on.
 
 ### Basics (must-have)
-- Copy/paste: Ctrl+Shift+C / Ctrl+Shift+V, right-click paste, Ctrl+C copies when there is a selection.
+- Copy/paste: Ctrl+Shift+C / Ctrl+Shift+V (also Ctrl+V, Shift+Insert), right-click copies a selection or pastes, Ctrl+C copies when there is a selection (otherwise interrupts). Copy on select (setting, default on). Copied lines have trailing padding trimmed.
+- Pasting multiple lines into PowerShell at its prompt must **not** run them: they land as one editable multi-line command (PSReadLine's own paste). Other shells use bracketed paste.
 - Clickable links.
 - Search in terminal output.
 - Font family/size setting in the UI.

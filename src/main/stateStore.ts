@@ -16,6 +16,7 @@ function defaultSettings(): Settings {
   return {
     fontFamily: "'Cascadia Mono', Consolas, 'Courier New', monospace",
     fontSize: 14,
+    copyOnSelect: true,
     startWithWindows: true,
     defaultShell: defaultShell(),
   };
@@ -118,6 +119,7 @@ export function validateState(raw: unknown): AppState | null {
   const settings: Settings = {
     fontFamily: typeof s['fontFamily'] === 'string' && s['fontFamily'].trim() ? s['fontFamily'] : d.fontFamily,
     fontSize: typeof s['fontSize'] === 'number' && s['fontSize'] >= 6 && s['fontSize'] <= 72 ? s['fontSize'] : d.fontSize,
+    copyOnSelect: typeof s['copyOnSelect'] === 'boolean' ? s['copyOnSelect'] : d.copyOnSelect,
     startWithWindows: typeof s['startWithWindows'] === 'boolean' ? s['startWithWindows'] : d.startWithWindows,
     defaultShell: validShell(s['defaultShell']) ?? d.defaultShell,
   };

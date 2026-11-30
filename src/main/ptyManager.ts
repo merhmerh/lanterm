@@ -32,6 +32,8 @@ interface Session extends PaneRuntime {
   oscTail: string;
   /** Spare only: true once the spare script is waiting for its folder. */
   spareReady: boolean;
+  /** PowerShell bound myterm's private paste chord (PSReadLine native multi-line paste). */
+  psReadLinePaste: boolean;
 }
 
 export interface PtyEvents {
@@ -113,6 +115,20 @@ export class PtyManager {
     return this.sessions.get(paneId) ?? null;
   }
 
+  /**
+   * PowerShell at its prompt pastes natively (PSReadLine keeps multi-line text as one editable
+   * command). Anywhere else — other shells, or a program running in PowerShell — send text.
+   */
+  pasteMode(paneId: string): 'native' | 'text' {
+    const s = this.sessions.get(paneId);
+    return s && s.psReadLinePaste && (s.mark === 'A' || s.mark === 'B') ? 'native' : 'text';
+  }
+
+  pasteNative(paneId: string): void {
+    // Ctrl+Shift+F12 in VT form; ConPTY turns it into the key event bound to PSReadLine Paste.
+    this.sessions.get(paneId)?.proc.write('\x1b[24;6~');
+  }
+
   /** Live processes in the pane's job (shell = 1). -1 when unknown. */
   processCount(paneId: string): number {
     const job = this.sessions.get(paneId)?.job;
@@ -144,6 +160,7 @@ export class PtyManager {
       timer: null,
       oscTail: '',
       spareReady: false,
+      psReadLinePaste: false,
       shell,
       mark: null,
       jobs: 0,
@@ -246,6 +263,7 @@ export class PtyManager {
         if (mark === 'A' || mark === 'B' || mark === 'C' || mark === 'D') s.mark = mark;
       } else if (code === '1337') {
         if (payload.startsWith('myterm-jobs=')) s.jobs = parseInt(payload.slice(12), 10) || 0;
+        else if (payload === 'myterm-paste=psreadline') s.psReadLinePaste = true;
         else if (payload === 'myterm-spare-ready') {
           s.spareReady = true;
           debug('spare ready');

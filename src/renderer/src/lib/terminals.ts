@@ -85,7 +85,7 @@ function create(paneId: string): Entry {
 
   const entry: Entry = { term, fit, search, serialize, webgl: null, el, opened: false, spawned: false, onFocus: () => {} };
 
-  const clip = clipboardKeyHandler(term);
+  const clip = clipboardKeyHandler(term, paneId);
   term.attachCustomKeyEventHandler((e) => {
     if (e.type === 'keydown' && e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
@@ -99,7 +99,15 @@ function create(paneId: string): Entry {
   // Right-click: copy if there is a selection, otherwise paste.
   el.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    void copySelection(term).then((copied) => (copied ? undefined : paste(term)));
+    if (!copySelection(term)) void paste(term, paneId);
+  });
+  // Copy on select: copy when a mouse selection is finished.
+  el.addEventListener('mouseup', (e) => {
+    if (e.button !== 0 || !store.ui?.settings.copyOnSelect) return;
+    // Let xterm finish the selection (incl. double/triple-click word/line selection) first.
+    setTimeout(() => {
+      if (term.hasSelection()) copySelection(term, false);
+    }, 0);
   });
   el.addEventListener('focusin', () => entry.onFocus());
 

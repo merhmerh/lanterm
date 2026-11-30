@@ -116,6 +116,8 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 
 Renderer → main: `state:get`, `state:save(uiState)`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `shells:list` (incl. WSL distros, docker-desktop hidden), `app:quit`.
 
+Clipboard goes through main (`clipboard:read`, `clipboard:write`) — no browser permission/focus issues. Paste: if the text has newlines and `pty:pasteMode` says the pane is PowerShell at its prompt (OSC 133 A/B) with myterm's paste chord bound (`OSC 1337;myterm-paste=psreadline`), the renderer sends `pty:pasteNative`, which writes Ctrl+Shift+F12 (`ESC[24;6~`); `myterm.ps1` binds that chord to PSReadLine `Paste`, which inserts the clipboard as one editable command. Otherwise `term.paste()` (bracketed paste when the app enabled it).
+
 Main → renderer: `pty:data(paneId, chunk)`, `pty:exit(paneId, code)`, `pane:cwd(paneId, cwd)`, `project:slept(projectId)`.
 
 Channel names and the `window.myterm` API type live in `src/shared/types.ts`.

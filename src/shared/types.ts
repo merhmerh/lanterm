@@ -35,6 +35,8 @@ export interface Project {
 export interface Settings {
   fontFamily: string;
   fontSize: number;
+  /** Selecting text copies it immediately. */
+  copyOnSelect: boolean;
   startWithWindows: boolean;
   defaultShell: ShellKind;
 }
@@ -84,6 +86,13 @@ export interface MytermApi {
     write(paneId: string, data: string): void;
     resize(paneId: string, cols: number, rows: number): void;
     kill(paneId: string): void;
+    /**
+     * How to paste into this pane right now: 'native' = the shell (PowerShell at its prompt)
+     * pastes from the clipboard itself; 'text' = send the text through the terminal.
+     */
+    pasteMode(paneId: string): Promise<'native' | 'text'>;
+    /** Ask the shell to paste natively (only after pasteMode returned 'native'). */
+    pasteNative(paneId: string): void;
     onData(cb: (paneId: string, chunk: string) => void): () => void;
     onExit(cb: (paneId: string, code: number) => void): () => void;
   };
@@ -96,6 +105,10 @@ export interface MytermApi {
   };
   app: {
     quit(): void;
+  };
+  clipboard: {
+    readText(): Promise<string>;
+    writeText(text: string): void;
   };
 }
 
@@ -112,6 +125,10 @@ export const IPC = {
   paneCwd: 'pane:cwd',
   projectSlept: 'project:slept',
   appQuit: 'app:quit',
+  ptyPasteMode: 'pty:pasteMode',
+  ptyPasteNative: 'pty:pasteNative',
+  clipboardRead: 'clipboard:read',
+  clipboardWrite: 'clipboard:write',
 } as const;
 
 export function shellLabel(shell: ShellKind): string {

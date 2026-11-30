@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, Tray } from 'electron';
 import { IPC, type SpawnOptions, type UiState } from '@shared/types';
 import { IdleMonitor } from './idleMonitor';
 import { PtyManager } from './ptyManager';
@@ -107,6 +107,10 @@ function registerIpc(): void {
   ipcMain.on(IPC.ptyResize, (_e, paneId: string, cols: number, rows: number) => ptys.resize(paneId, cols, rows));
   ipcMain.on(IPC.ptyKill, (_e, paneId: string) => ptys.kill(paneId));
   ipcMain.on(IPC.appQuit, quit);
+  ipcMain.handle(IPC.ptyPasteMode, (_e, paneId: string) => ptys.pasteMode(paneId));
+  ipcMain.on(IPC.ptyPasteNative, (_e, paneId: string) => ptys.pasteNative(paneId));
+  ipcMain.handle(IPC.clipboardRead, () => clipboard.readText());
+  ipcMain.on(IPC.clipboardWrite, (_e, text: string) => clipboard.writeText(text));
 }
 
 if (!app.requestSingleInstanceLock()) {
