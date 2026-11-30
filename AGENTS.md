@@ -1,0 +1,64 @@
+# AGENTS.md
+
+Guidance for coding agents working on **myterm**.
+
+## What this is
+
+myterm is a Windows desktop terminal app built for one workflow: many projects, each with its own split-pane layout, mixing Windows shells (PowerShell, cmd) and WSL shells, that is **always restored exactly as left** — with zero config files and zero memorized shortcuts. Everything is done by clicking.
+
+Read these before changing anything non-trivial:
+
+- [docs/spec.md](docs/spec.md) — what the app must do (the product spec)
+- [docs/architecture.md](docs/architecture.md) — how it is built
+- [docs/decisions.md](docs/decisions.md) — why (decision log; read before proposing a different stack)
+- [docs/roadmap.md](docs/roadmap.md) — milestones and current status
+
+## Stack (decided — do not swap without updating docs/decisions.md)
+
+- **Electron** (main process, TypeScript)
+- **Svelte 5 + Vite** for the renderer (plain Svelte, **not** SvelteKit)
+- **xterm.js** with the WebGL addon (+ fit, search, web-links, serialize addons)
+- **node-pty** using the bundled newer ConPTY (`useConptyDll`)
+- One JSON state file in `%APPDATA%\myterm\state.json`
+
+## Where it builds and runs
+
+- The repo lives at `D:\projects\myterm` (`/mnt/d/projects/myterm` from WSL).
+- **Install, build and run from Windows (PowerShell), not WSL.** node-pty is a native module and must be compiled for Windows. Running `npm install` from WSL produces Linux binaries that will not load.
+- Editing files from WSL is fine.
+
+## Commands
+
+> Not scaffolded yet. Update this section when the project is created.
+
+```powershell
+npm install        # Windows PowerShell only
+npm run dev        # run in development
+npm run build      # production build
+npm run typecheck
+```
+
+## Non-negotiable product rules
+
+1. **No config files for the user.** Every setting is reachable from the UI. Never add a feature that requires editing JSON/YAML.
+2. **No required shortcuts.** Every action has a visible button or menu item. Shortcuts are optional extras.
+3. **Layout always survives.** Save state on every change (debounced ~500 ms), written atomically (temp file + rename). Never lose the layout on crash, reboot or Windows update.
+4. **Fast.** Window must be visible before shells spawn. Cold start target < 1 s; reopen from tray must feel instant. Keep the renderer bundle lean — no heavy UI libraries.
+5. **Never kill work silently.** Idle-sleep only applies when the rules in docs/spec.md are all met.
+
+## Engineering rules
+
+- TypeScript strict mode everywhere.
+- Main process owns: pty lifecycle, state file, tray, shell-integration injection, process-tree checks. Renderer owns: UI and xterm.js instances. Talk over typed IPC (see docs/architecture.md); keep the IPC surface small.
+- Terminal output: batch pty data (~4–8 ms) before sending to the renderer. Never send per-byte.
+- WebGL renderer only on panes of the visible project (WebView/Chromium caps WebGL contexts ~16). Hidden panes keep receiving data but don't render.
+- Disable browser accelerator keys (F5, Ctrl+R, Ctrl+P, Ctrl+Shift+I, etc.) in production.
+- Each pane's shell runs inside a Windows Job Object so closing a pane kills its whole process tree.
+- Shell integration snippets (cwd via OSC 7, prompt/command marks via OSC 133) must support: PowerShell (5.1 and 7), cmd, bash, zsh, fish. Inject them automatically at spawn — never ask the user to edit their profile.
+- Keep docs in sync: if behavior or architecture changes, update the relevant file in `docs/` in the same change.
+
+## Conventions
+
+- Small, focused modules. No framework beyond Svelte in the renderer.
+- Prefer xterm.js official addons over custom code.
+- Name things after the domain: `Project`, `PaneNode` (split | leaf), `Pane`, `ShellKind`.
