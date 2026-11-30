@@ -1,0 +1,21 @@
+:root {
+  --bg: #1e1e1e;
+  --fg: #cccccc;
+  --border: #333333;
+  color-scheme: dark;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+}

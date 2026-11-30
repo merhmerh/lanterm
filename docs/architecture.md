@@ -91,7 +91,7 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 - Show window ASAP (`ready-to-show`), then spawn visible project's shells.
 - ✕ → `hide()`. Tray: Show / Quit. Quit flushes state and kills all ptys.
 - Autostart via `app.setLoginItemSettings` (`openAsHidden`).
-- Block browser accelerators via `before-input-event` (F5, Ctrl+R, Ctrl+Shift+R, Ctrl+P, Ctrl+Shift+I in prod, Ctrl+W, Ctrl+±/0 zoom).
+- Block browser accelerators by removing the application menu (`Menu.setApplicationMenu(null)`): Electron's reload/devtools/zoom/close shortcuts all come from the default menu, so without it those keys reach xterm. (`before-input-event` + `preventDefault` would also swallow the key from the page, so it is only used for the dev-only F12 DevTools toggle.) Visual zoom is locked to 1; navigation is blocked and `window.open` of http(s) links goes to the default browser.
 - Single-instance lock: second launch focuses the existing window.
 
 ## Renderer
@@ -105,11 +105,13 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 
 ## IPC surface (keep small)
 
-Renderer → main: `state:get`, `state:update(patch)`, `pty:spawn(paneId)`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `shells:list` (incl. WSL distros).
+Renderer → main: `state:get`, `state:update(patch)`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `shells:list` (incl. WSL distros).
 
 Main → renderer: `pty:data(paneId, chunk)`, `pty:exit(paneId, code)`, `pane:cwd(paneId, cwd)`, `pane:status(paneId, status)`.
 
+Channel names and the `window.myterm` API type live in `src/shared/types.ts`.
+
 ## Packaging
 - electron-builder, NSIS installer, x64.
-- Bundle `conpty.dll` + `OpenConsole.exe` from a Windows Terminal release (MIT) per node-pty's `useConptyDll` expectations.
+- `conpty.dll` + `OpenConsole.exe` ship inside node-pty ≥ 1.1 (`prebuilds/win32-x64/conpty/`), so no separate download. node-pty must be `asarUnpack`ed.
 - Renderer bundled to a single JS/CSS file; no runtime fetches.

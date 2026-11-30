@@ -1,0 +1,21 @@
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { IPC, type MytermApi } from '@shared/types';
+
+function listen<A extends unknown[]>(channel: string, cb: (...args: A) => void): () => void {
+  const handler = (_e: IpcRendererEvent, ...args: unknown[]) => cb(...(args as A));
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.off(channel, handler);
+}
+
+const api: MytermApi = {
+  pty: {
+    spawn: (paneId, opts) => ipcRenderer.invoke(IPC.ptySpawn, paneId, opts),
+    write: (paneId, data) => ipcRenderer.send(IPC.ptyWrite, paneId, data),
+    resize: (paneId, cols, rows) => ipcRenderer.send(IPC.ptyResize, paneId, cols, rows),
+    kill: (paneId) => ipcRenderer.send(IPC.ptyKill, paneId),
+    onData: (cb) => listen<[string, string]>(IPC.ptyData, cb),
+    onExit: (cb) => listen<[string, number]>(IPC.ptyExit, cb),
+  },
+};
+
+contextBridge.exposeInMainWorld('myterm', api);

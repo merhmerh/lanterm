@@ -29,14 +29,17 @@ Read these before changing anything non-trivial:
 
 ## Commands
 
-> Not scaffolded yet. Update this section when the project is created.
-
 ```powershell
-npm install        # Windows PowerShell only
-npm run dev        # run in development
-npm run build      # production build
-npm run typecheck
+npm install        # Windows PowerShell only (node-pty native binary)
+npm run dev        # run in development (F12 toggles DevTools)
+npm run build      # production build -> out/
+npm run typecheck  # tsc (main/preload/shared) + svelte-check (renderer)
+npm run dist       # build + NSIS installer (electron-builder)
 ```
+
+From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\myterm; npm run typecheck"`.
+
+Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.myterm`), `src/renderer` (Svelte app), `src/shared` (types + IPC channel names shared by all three). Built with electron-vite.
 
 ## Non-negotiable product rules
 

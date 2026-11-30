@@ -4,14 +4,14 @@ Status legend: ☐ todo · ◐ in progress · ☑ done
 
 ## M0 — Docs & scaffold
 - ☑ AGENTS.md + docs (spec, architecture, decisions, roadmap)
-- ☐ Scaffold Electron + Svelte 5 + Vite + TypeScript (strict)
-- ☐ Add node-pty, verify it builds on Windows; bundle newer ConPTY
-- ☐ Fill in real commands in AGENTS.md
+- ☑ Scaffold Electron + Svelte 5 + Vite + TypeScript (strict)
+- ☑ Add node-pty, verify it builds on Windows; bundle newer ConPTY
+- ☑ Fill in real commands in AGENTS.md
 
 ## M1 — One pane works
-- ☐ Single xterm.js pane (WebGL) connected to PowerShell via node-pty
-- ☐ Batched output IPC, resize, fit
-- ☐ Browser accelerators blocked; copy/paste basics
+- ☑ Single xterm.js pane (WebGL) connected to PowerShell via node-pty
+- ☑ Batched output IPC, resize, fit
+- ☑ Browser accelerators blocked; copy/paste basics
 
 ## M2 — Splits & shells
 - ☐ PaneNode split tree with draggable dividers
