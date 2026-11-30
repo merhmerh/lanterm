@@ -39,6 +39,7 @@ interface Project {
   color?: string;
   root: PaneNode | null;      // null = project with no panes
   activePaneId: string | null;
+  scratch?: true;             // the built-in "Quick shell"; exactly one, kept first in `projects`
 }
 
 interface AppState {

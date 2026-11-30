@@ -6,11 +6,12 @@
     deleteProject,
     moveProject,
     renameProject,
+    scratchProject,
     setProjectColor,
     showProject,
     sleepProject,
     store,
-    ui,
+    userProjects,
   } from '../lib/store.svelte';
   import { allPanes } from '../lib/tree';
   import Icon from './Icon.svelte';
@@ -32,7 +33,8 @@
   let dropIndex = $state<number | null>(null);
   let renameValue = $state('');
 
-  const projects = $derived(store.ui?.projects ?? []);
+  const projects = $derived(store.ui ? userProjects() : []);
+  const scratch = $derived(store.ui ? scratchProject() : undefined);
   const visibleId = $derived(store.ui?.visibleProjectId ?? null);
 
   $effect(() => {
@@ -58,7 +60,7 @@
   function openMenu(e: MouseEvent, p: Project, index: number) {
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const last = ui().projects.length - 1;
+    const last = projects.length - 1;
     menu = {
       x: r.left,
       y: r.bottom + 2,
@@ -92,6 +94,23 @@
 </script>
 
 <aside class="sidebar">
+  {#if scratch}
+    {@const awake = store.awake[scratch.id]}
+    <div class="quick">
+      <div class="item" class:visible={scratch.id === visibleId}>
+        <button
+          class="main"
+          onclick={() => showProject(scratch.id)}
+          title={awake ? 'Quick shell — a terminal that is not part of any project' : 'Quick shell — sleeping, click to wake'}
+        >
+          <span class="status quick-icon"><Icon name="terminal" size={15} /></span>
+          <span class="name">Quick shell</span>
+          {#if awake}<span class="mini-dot" title="Running"></span>{/if}
+        </button>
+      </div>
+    </div>
+  {/if}
+
   <div class="title">
     <span>Projects</span>
     <button class="icon" title="New project" onclick={addProject}><Icon name="plus" /></button>
@@ -180,6 +199,22 @@
     border-right: 1px solid var(--border);
     user-select: none;
     min-height: 0;
+  }
+  .quick {
+    padding: 8px 6px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .quick-icon {
+    color: var(--fg);
+  }
+  .mini-dot {
+    margin-left: auto;
+    margin-right: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--running);
+    flex: none;
   }
   .title {
     display: flex;

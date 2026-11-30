@@ -5,6 +5,8 @@ PowerShell, cmd and WSL shells, and it is restored exactly as you left it — no
 shortcuts to memorize.
 
 - **Projects sidebar** — add, rename (double-click), reorder (drag or ⋯ menu), color, delete.
+- **Quick shell** — a button above the project list opens a projectless terminal (with its own
+  splits) for one-off commands.
 - **Splits** — every pane has *Split right* / *Split down* buttons; the ⋯ menu splits with any
   shell (PowerShell, Windows PowerShell, cmd, each WSL distro). New splits open in the same folder,
   translated between `C:\…` and `/mnt/c/…` when switching between Windows and WSL.

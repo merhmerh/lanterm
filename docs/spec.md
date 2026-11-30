@@ -25,6 +25,7 @@ Close the app → reopen → every project has the same layout, same shells, sam
 ### Projects & layout
 - A **sidebar** lists projects. Add, rename, reorder, delete from the UI.
 - **One project on screen at a time.** Clicking a project shows its layout.
+- A **Quick shell** button sits above the project list: a projectless terminal for one-off work. It has its own split layout (restored like a project) but can't be renamed, reordered or deleted.
 - Each project has its own **split layout** (a tree of horizontal/vertical splits), with draggable dividers.
 
 ### Panes

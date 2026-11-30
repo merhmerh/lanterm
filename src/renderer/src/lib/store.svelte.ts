@@ -35,6 +35,15 @@ export function projectById(id: string | null): Project | undefined {
   return store.ui?.projects.find((p) => p.id === id);
 }
 
+/** User projects (everything except the built-in Quick shell). */
+export function userProjects(): Project[] {
+  return store.ui?.projects.filter((p) => !p.scratch) ?? [];
+}
+
+export function scratchProject(): Project | undefined {
+  return store.ui?.projects.find((p) => p.scratch);
+}
+
 export function visibleProject(): Project | undefined {
   return projectById(store.ui?.visibleProjectId ?? null);
 }
@@ -70,7 +79,7 @@ export function showProject(id: string): void {
 export function addProject(): void {
   const u = ui();
   const pane: Pane = { id: newId(), shell: $state.snapshot(u.settings.defaultShell) as ShellKind, cwd: '' };
-  let n = u.projects.length + 1;
+  let n = userProjects().length + 1;
   while (u.projects.some((p) => p.name === `Project ${n}`)) n++;
   const project: Project = { id: newId(), name: `Project ${n}`, root: leafOf(pane), activePaneId: pane.id };
   u.projects.push(project);
@@ -80,6 +89,7 @@ export function addProject(): void {
 
 export function renameProject(id: string, name: string): void {
   const p = projectById(id);
+  if (p?.scratch) return;
   const trimmed = name.trim();
   if (p && trimmed) p.name = trimmed;
 }
@@ -91,25 +101,29 @@ export function setProjectColor(id: string, color: string | undefined): void {
   else delete p.color;
 }
 
+/** Moves a user project to `toIndex` within the user-project list (Quick shell stays first). */
 export function moveProject(id: string, toIndex: number): void {
-  const list = ui().projects;
+  const u = ui();
+  const list = u.projects.filter((p) => !p.scratch);
   const from = list.findIndex((p) => p.id === id);
   if (from < 0) return;
   const to = Math.max(0, Math.min(list.length - 1, toIndex));
   if (from === to) return;
   const [p] = list.splice(from, 1);
   list.splice(to, 0, p!);
+  u.projects.splice(0, u.projects.length, ...u.projects.filter((x) => x.scratch), ...list);
 }
 
 export function deleteProject(id: string): void {
   const u = ui();
   const idx = u.projects.findIndex((p) => p.id === id);
-  if (idx < 0) return;
+  if (idx < 0 || u.projects[idx]!.scratch) return;
   for (const pane of allPanes(u.projects[idx]!.root)) terminals.dispose(pane.id, { kill: true });
   u.projects.splice(idx, 1);
   delete store.awake[id];
   if (u.visibleProjectId === id) {
-    const next = u.projects[Math.min(idx, u.projects.length - 1)];
+    const rest = u.projects.filter((p) => !p.scratch);
+    const next = rest[Math.min(idx - 1, rest.length - 1)] ?? u.projects.find((p) => p.scratch);
     u.visibleProjectId = next?.id ?? null;
     if (next) store.awake[next.id] = true;
   }

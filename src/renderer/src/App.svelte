@@ -74,7 +74,7 @@
           </section>
         {/if}
       {/each}
-      {#if store.ui.projects.length === 0}
+      {#if !store.ui.projects.some((p) => p.id === store.ui?.visibleProjectId)}
         <div class="empty">
           <p>No projects yet.</p>
           <p class="muted">Click <strong>New project</strong> in the sidebar to start.</p>

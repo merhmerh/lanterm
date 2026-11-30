@@ -25,6 +25,11 @@ export interface Project {
   /** null = project with no panes (shows an "open terminal" button). */
   root: PaneNode | null;
   activePaneId: string | null;
+  /**
+   * The built-in projectless "Quick shell" workspace. Exactly one exists; it is shown by its own
+   * button above the project list and can't be renamed, reordered or deleted.
+   */
+  scratch?: true;
 }
 
 export interface Settings {

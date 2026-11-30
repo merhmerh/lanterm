@@ -21,6 +21,19 @@ function defaultSettings(): Settings {
   };
 }
 
+export const SCRATCH_NAME = 'Quick shell';
+
+export function scratchProject(shell: ShellKind = defaultShell()): Project {
+  const paneId = newId();
+  return {
+    id: newId(),
+    name: SCRATCH_NAME,
+    scratch: true,
+    root: { kind: 'leaf', id: newId(), pane: { id: paneId, shell, cwd: '' } },
+    activePaneId: paneId,
+  };
+}
+
 export function defaultState(): AppState {
   const paneId = newId();
   const project: Project = {
@@ -31,7 +44,7 @@ export function defaultState(): AppState {
   };
   return {
     version: 1,
-    projects: [project],
+    projects: [scratchProject(), project],
     visibleProjectId: project.id,
     settings: defaultSettings(),
     window: { width: 1200, height: 800, maximized: false },
@@ -97,6 +110,7 @@ export function validateState(raw: unknown): AppState | null {
       ...(typeof p['color'] === 'string' ? { color: p['color'] } : {}),
       root,
       activePaneId: active,
+      ...(p['scratch'] === true ? { scratch: true as const } : {}),
     });
   }
   const s = isObj(raw['settings']) ? raw['settings'] : {};
@@ -120,6 +134,13 @@ export function validateState(raw: unknown): AppState | null {
     window.x = x;
     window.y = y;
   }
+  // Exactly one Quick shell, kept first.
+  const scratches = projects.filter((p) => p.scratch);
+  const others = projects.filter((p) => !p.scratch);
+  const scratch = scratches[0] ?? scratchProject(settings.defaultShell);
+  scratch.name = SCRATCH_NAME;
+  delete scratch.color;
+  projects.splice(0, projects.length, scratch, ...others);
   const vis = raw['visibleProjectId'];
   return {
     version: 1,

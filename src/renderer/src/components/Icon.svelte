@@ -1,5 +1,5 @@
 <script lang="ts">
-  type Name = 'splitRight' | 'splitDown' | 'close' | 'more' | 'plus' | 'gear' | 'search' | 'up' | 'down' | 'restart' | 'sleep';
+  type Name = 'splitRight' | 'splitDown' | 'close' | 'more' | 'plus' | 'gear' | 'search' | 'up' | 'down' | 'restart' | 'sleep' | 'terminal';
   let { name, size = 16 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -24,6 +24,8 @@
     <path d="M4 6l4 4 4-4" />
   {:else if name === 'restart'}
     <path d="M13 8a5 5 0 1 1-1.5-3.6" /><path d="M13 2.5v3h-3" />
+  {:else if name === 'terminal'}
+    <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M4.5 6l2 2-2 2M8 10.5h3.5" />
   {:else if name === 'sleep'}
     <path d="M12.5 10.2A5.5 5.5 0 0 1 5.8 3.5a5.5 5.5 0 1 0 6.7 6.7z" />
   {/if}
