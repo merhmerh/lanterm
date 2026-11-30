@@ -2,7 +2,7 @@
 // Each pane's shell is put in its own job with KILL_ON_JOB_CLOSE, so closing the pane (or the app
 // crashing) kills the shell's whole process tree. The job also tells us how many processes the
 // pane is running, which the idle monitor uses to detect child processes.
-import koffi from 'koffi';
+import { createRequire } from 'node:module';
 
 const JobObjectBasicAccountingInformation = 1;
 const JobObjectExtendedLimitInformation = 9;
@@ -32,6 +32,8 @@ function kernel32(): Kernel32 | null {
   if (k32 !== undefined) return k32;
   if (process.platform !== 'win32') return (k32 = null);
   try {
+    // Loaded lazily so a missing/broken FFI module can never block app startup.
+    const koffi = createRequire(__filename)('koffi') as typeof import('koffi');
     const lib = koffi.load('kernel32.dll');
     k32 = {
       CreateJobObjectW: lib.func('void* __stdcall CreateJobObjectW(void*, void*)'),

@@ -37,6 +37,12 @@
     if (s) terminals.applySettings({ ...s, defaultShell: s.defaultShell });
   });
 
+  // Window / taskbar title shows the visible project.
+  $effect(() => {
+    const p = store.ui?.projects.find((x) => x.id === store.ui?.visibleProjectId);
+    document.title = p ? `${p.name} — myterm` : 'myterm';
+  });
+
   // Focus the active pane of the visible project when switching projects.
   $effect(() => {
     const p = store.ui?.projects.find((x) => x.id === store.ui?.visibleProjectId);

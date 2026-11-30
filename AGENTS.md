@@ -34,10 +34,12 @@ npm install        # Windows PowerShell only (node-pty native binary)
 npm run dev        # run in development (F12 toggles DevTools)
 npm run build      # production build -> out/
 npm run typecheck  # tsc (main/preload/shared) + svelte-check (renderer)
-npm run dist       # build + NSIS installer (electron-builder)
+npm run dist       # build + NSIS installer -> release/ (no native rebuild: node-pty/koffi are prebuilt N-API)
 ```
 
-End-to-end check: `npm run build`, then `node scripts/e2e-cdp.mjs <steps.mjs> <outDir>` launches the built app with a throwaway data dir (`MYTERM_DATA_DIR`) and drives it over CDP (`window.__myterm` exposes the store and a pane text reader). See the header of that script.
+End-to-end check: `npm run build`, then `node scripts/e2e-cdp.mjs <steps.mjs> <outDir>` launches the built app with a throwaway data dir (`MYTERM_DATA_DIR`) and drives it over CDP (`window.__myterm` exposes the store and a pane text reader). Set `MYTERM_EXE=release\\win-unpacked\\myterm.exe` to test the packaged app. See the header of that script.
+
+Gotcha: the packaged app's main process shows a modal error dialog (looks like a hang) if a module is missing from the asar — check `electron-builder.yml` `files` exclusions when adding dependencies.
 
 From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\myterm; npm run typecheck"`.
 

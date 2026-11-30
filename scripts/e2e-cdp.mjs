@@ -1,5 +1,5 @@
 // Dev helper: launch the built app with a throwaway data dir and drive it over the Chrome
-// DevTools Protocol. Usage (Windows): node scripts/e2e-cdp.mjs <stepsFile.mjs> <outDir>
+// DevTools Protocol. Usage (Windows): node scripts/e2e-cdp.mjs <stepsFile.mjs> <outDir> [dataDir]
 // The steps module exports `default async ({ evaluate, screenshot, sleep }) => {}`.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,8 +9,10 @@ import { pathToFileURL } from 'node:url';
 const [stepsFile, outDir = 'e2e-out', dataDir = join(process.env.TEMP ?? '.', 'myterm-e2e')] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const port = 9333;
-const electron = resolve('node_modules/electron/dist/electron.exe');
-const child = spawn(electron, ['.', `--remote-debugging-port=${port}`], {
+// MYTERM_EXE=release/win-unpacked/myterm.exe tests the packaged app instead of the dev build.
+const exe = process.env.MYTERM_EXE ? resolve(process.env.MYTERM_EXE) : resolve('node_modules/electron/dist/electron.exe');
+const args = process.env.MYTERM_EXE ? [] : ['.'];
+const child = spawn(exe, [...args, `--remote-debugging-port=${port}`], {
   env: { ...process.env, MYTERM_DATA_DIR: dataDir },
   stdio: ['ignore', 'pipe', 'pipe'],
 });

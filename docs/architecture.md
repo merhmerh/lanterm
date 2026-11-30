@@ -71,7 +71,7 @@ Runtime-only state (not persisted): pane status (`sleeping | starting | running`
 - Spawn commands:
   - PowerShell: `pwsh.exe` (fallback `powershell.exe`) `-NoLogo -NoExit -EncodedCommand <myterm.ps1>`, cwd = pane cwd. `-EncodedCommand` runs after the user's profile and is not subject to execution policy.
   - cmd: `cmd.exe` with `PROMPT` = OSC prefix + user's PROMPT (default `$P$G`) + OSC suffix.
-  - WSL: `wsl.exe -d <distro> --cd <linuxPath|~> --exec sh -c '. "$MYTERM_SI/wsl-bootstrap.sh"'` with `MYTERM_SI=<integration dir>` and `WSLENV=MYTERM_SI/p` (WSL translates the path). The bootstrap reads the login shell from `getent passwd` and starts it with the matching snippet: bash `--rcfile`, zsh via a temp `ZDOTDIR` that chains the user's files, fish `-C source`.
+  - WSL: `wsl.exe -d <distro> --cd ~ --exec sh -c '. "$MYTERM_SI/wsl-bootstrap.sh"'` with `MYTERM_SI=<integration dir>`, `MYTERM_CWD=<linux path>` and `WSLENV=MYTERM_SI/p:MYTERM_CWD/u` (WSL translates the path). The bootstrap `cd`s into `MYTERM_CWD`, falling back to `~` if it no longer exists (`--cd` would fail hard). The bootstrap reads the login shell from `getent passwd` and starts it with the matching snippet: bash `--rcfile`, zsh via a temp `ZDOTDIR` that chains the user's files, fish `-C source`.
 
 ### ShellIntegration
 Injected automatically at spawn; the user never edits a profile.

@@ -37,6 +37,14 @@ Status legend: ☐ todo · ◐ in progress · ☑ done
 
 ## M6 — Polish
 - ☑ Search, clickable links, font settings UI
-- ☐ DPI / multi-monitor checks
-- ☐ Installer (electron-builder, NSIS)
+- ◐ DPI / multi-monitor checks — re-fit on devicePixelRatio change and off-screen bounds recovery are implemented; needs a manual check on real mixed-DPI monitors
+- ☑ Installer (electron-builder, NSIS) — `npm run dist` → `release/myterm Setup <version>.exe` (unsigned)
 - ☑ Optional: scrollback snapshot on sleep
+
+## Verified (automated, Windows 11 + WSL Ubuntu/fish)
+- Cold start of the packaged app to visible window: ~250–480 ms. Reopen from tray: ~75 ms.
+- Split/close/collapse keeps other shells alive; cwd inherited and translated Windows ↔ WSL.
+- OSC 7/133 from PowerShell 5.1 & 7, cmd, bash, zsh, fish (exit codes and job counts included).
+- Restore after restart: layout, shells, folders, sizes; missing folders fall back to home.
+- Idle sleep refuses while a command runs; sleeps when idle; wake replays the last screen.
+- Closing a pane kills detached child processes (Job Object), in dev and packaged builds.

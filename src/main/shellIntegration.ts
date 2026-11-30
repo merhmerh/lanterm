@@ -54,11 +54,14 @@ export function buildSpawn(shell: ShellKind, cwd: string): SpawnCommand {
       return { file: process.env['ComSpec'] || 'cmd.exe', args: [], cwd: cwd || home, env };
     }
     case 'wsl': {
+      // The bootstrap cds into MYTERM_CWD itself (falling back to ~) because `wsl --cd` fails hard
+      // when a saved folder no longer exists.
       env['MYTERM_SI'] = integrationDir();
-      env['WSLENV'] = [env['WSLENV'], 'MYTERM_SI/p'].filter(Boolean).join(':');
+      env['MYTERM_CWD'] = cwd;
+      env['WSLENV'] = [env['WSLENV'], 'MYTERM_SI/p', 'MYTERM_CWD/u'].filter(Boolean).join(':');
       return {
         file: 'wsl.exe',
-        args: ['-d', shell.distro, '--cd', cwd || '~', '--exec', 'sh', '-c', '. "$MYTERM_SI/wsl-bootstrap.sh"'],
+        args: ['-d', shell.distro, '--cd', '~', '--exec', 'sh', '-c', '. "$MYTERM_SI/wsl-bootstrap.sh"'],
         cwd: home,
         env,
       };

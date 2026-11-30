@@ -1,9 +1,11 @@
 # myterm WSL bootstrap. Run as:
-#   wsl.exe -d <distro> --cd <dir> --exec sh -c '. "$MYTERM_SI/wsl-bootstrap.sh"'
-# MYTERM_SI is translated to a Linux path through WSLENV. Starts the user's login shell with
+#   wsl.exe -d <distro> --cd ~ --exec sh -c '. "$MYTERM_SI/wsl-bootstrap.sh"'
+# MYTERM_SI is translated to a Linux path through WSLENV; MYTERM_CWD is the pane's saved folder. Starts the user's login shell with
 # myterm's shell integration (OSC 7 cwd, OSC 133 marks, OSC 1337 job count) loaded after the
 # user's own config. Nothing in the user's dotfiles is modified.
 __myterm_si="$MYTERM_SI"
+if [ -n "$MYTERM_CWD" ]; then cd "$MYTERM_CWD" 2>/dev/null || cd "$HOME"; fi
+unset MYTERM_CWD
 __myterm_shell=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)
 if [ -z "$__myterm_shell" ] || [ ! -x "$__myterm_shell" ]; then __myterm_shell="${SHELL:-/bin/sh}"; fi
 [ -x "$__myterm_shell" ] || __myterm_shell=/bin/sh

@@ -1,14 +1,16 @@
 appId: dev.myterm.app
 productName: myterm
+# node-pty and koffi ship prebuilt N-API binaries; no rebuild against Electron needed.
+npmRebuild: false
 directories:
   output: release
 files:
   - out/**
   - package.json
-  - '!node_modules/koffi/{src,doc,vendor,lib}/**'
+  - '!node_modules/koffi/{doc,vendor,lib}/**'
   # node-pty: only the win32-x64 prebuild is needed.
   - '!node_modules/node-pty/prebuilds/!(win32-x64)/**'
-  - '!node_modules/node-pty/{src,deps,third_party,scripts}/**'
+  - '!node_modules/node-pty/{src,deps,third_party,scripts,build}/**'
 asarUnpack:
   - node_modules/node-pty/**
   - node_modules/koffi/**

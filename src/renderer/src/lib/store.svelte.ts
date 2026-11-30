@@ -69,7 +69,7 @@ export function showProject(id: string): void {
 
 export function addProject(): void {
   const u = ui();
-  const pane: Pane = { id: newId(), shell: u.settings.defaultShell, cwd: '' };
+  const pane: Pane = { id: newId(), shell: $state.snapshot(u.settings.defaultShell) as ShellKind, cwd: '' };
   let n = u.projects.length + 1;
   while (u.projects.some((p) => p.name === `Project ${n}`)) n++;
   const project: Project = { id: newId(), name: `Project ${n}`, root: leafOf(pane), activePaneId: pane.id };
