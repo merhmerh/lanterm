@@ -1,7 +1,7 @@
 // The project "…" / right-click menu, shared by the sidebar and the collapsed rail.
 import type { Project } from '@shared/types';
 import type { MenuItem } from '../components/Menu.svelte';
-import { moveProject, requestDeleteProject, setProjectColor, sleepProject, store, userProjects } from './store.svelte';
+import { moveProject, pickProjectIcon, requestDeleteProject, setProjectColor, setProjectIcon, sleepProject, store, userProjects } from './store.svelte';
 
 export const PROJECT_COLORS: { name: string; value: string | undefined }[] = [
   { name: 'No color', value: undefined },
@@ -33,6 +33,10 @@ export function projectMenuItems(p: Project, hooks: { rename: () => void; delete
       label: 'Color',
       swatches: PROJECT_COLORS.map((c) => ({ name: c.name, value: c.value, selected: p.color === c.value, action: () => setProjectColor(p.id, c.value) })),
     },
+    { separator: true },
+    { header: 'Icon' },
+    { label: 'Set icon…', action: () => void pickProjectIcon(p) },
+    ...(p.icon ? [{ label: 'Remove icon', action: () => setProjectIcon(p.id, undefined) }] : []),
     { separator: true },
     {
       label: 'Delete project',

@@ -11,6 +11,8 @@ export interface Pane {
   shell: ShellKind;
   /** Windows path for Windows shells, Linux path for WSL. Empty = home directory. */
   cwd: string;
+  /** Optional name shown in the pane header ("dev server"); also how `latm` finds the pane. */
+  name?: string;
 }
 
 export type SplitDir = 'row' | 'column';
@@ -26,6 +28,11 @@ export interface Project {
   /** null = project with no panes (shows an "open terminal" button). */
   root: PaneNode | null;
   activePaneId: string | null;
+  /**
+   * Icon shown before the name instead of the color dot: a small image data URL, set from the
+   * project menu ("Set icon…") or by running `latm set-icon` in one of its panes.
+   */
+  icon?: string;
   /**
    * The built-in projectless "Quick shell" workspace. Exactly one exists; it is shown by its own
    * button above the project list and can't be renamed, reordered or deleted.
@@ -72,6 +79,15 @@ export interface ShellOption {
   shell: ShellKind;
 }
 
+/** A pane's folder, for finding the project's icon. */
+export interface IconLookup {
+  shell: ShellKind;
+  cwd: string;
+}
+
+/** A folder searched for a project icon: the icon found (and its file, relative to the folder) or why not. */
+export type IconResult = { icon: string; file: string } | { error: string };
+
 export interface SpawnOptions {
   shell: ShellKind;
   cwd: string;
@@ -112,15 +128,34 @@ export interface LantermApi {
     pasteNative(paneId: string): void;
     /** Whether any of these panes is running a command / child processes (close would interrupt it). */
     busy(paneIds: string[]): Promise<boolean>;
+    /** The command running in the pane, else the last one it ran (shell integration), or null. */
+    command(paneId: string): Promise<string | null>;
+    /** Stop the pane's command (Ctrl+C) if it is running, then run it again. */
+    rerun(paneId: string): void;
     onData(cb: (paneId: string, chunk: string) => void): () => void;
     onExit(cb: (paneId: string, code: number) => void): () => void;
   };
   pane: {
     onCwd(cb: (paneId: string, cwd: string) => void): () => void;
   };
+  /** The `latm` CLI: main asks the renderer to do UI-owned work (src/main/cli, lib/cli.ts). */
+  cli: {
+    onRequest(cb: (id: number, op: string, args: Record<string, unknown>) => void): () => void;
+    reply(id: number, ok: boolean, data: unknown): void;
+    /** The renderer has loaded its state and can take requests. */
+    ready(): void;
+    /** Whether `latm` is on the user PATH (usable in other terminals). */
+    pathGet(): Promise<boolean>;
+    /** Add / remove Lanterm's command folder on the user PATH; resolves to the new state. */
+    pathSet(on: boolean): Promise<boolean>;
+  };
   project: {
     /** Main put a project to sleep (idle rules met); its ptys are already gone. */
     onSlept(cb: (projectId: string) => void): () => void;
+    /** Let the user pick an image file (opens in the first folder); its data URL, or null if cancelled/unusable. */
+    pickIcon(folders: IconLookup[]): Promise<string | null>;
+    /** "New project from folder…": a folder dialog. `shell` is set for WSL folders (\\wsl.localhost\…). */
+    pickFolder(): Promise<{ name: string; cwd: string; shell: ShellKind | null } | null>;
   };
   app: {
     quit(): void;
@@ -160,6 +195,15 @@ export const IPC = {
   ptyPasteMode: 'pty:pasteMode',
   ptyPasteNative: 'pty:pasteNative',
   ptyBusy: 'pty:busy',
+  ptyCommand: 'pty:command',
+  ptyRerun: 'pty:rerun',
+  cliRequest: 'cli:request',
+  cliReply: 'cli:reply',
+  cliReady: 'cli:ready',
+  projectPickIcon: 'project:pickIcon',
+  projectPickFolder: 'project:pickFolder',
+  cliPathGet: 'cli:pathGet',
+  cliPathSet: 'cli:pathSet',
   clipboardRead: 'clipboard:read',
   clipboardWrite: 'clipboard:write',
 } as const;

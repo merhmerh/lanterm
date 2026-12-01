@@ -15,6 +15,12 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - uses: actions/setup-go@v5 # the latm CLI (cli/)
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.mod
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: cd cli && go vet ./...
+      - run: node scripts/build-cli.mjs --required
       - run: pnpm build

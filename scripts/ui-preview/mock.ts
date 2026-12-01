@@ -46,10 +46,13 @@ const api: LantermApi = {
     pasteNative: () => {},
     // ?busy=1 makes every pane look busy so the close confirmation can be reviewed.
     busy: async () => new URLSearchParams(location.search).has('busy'),
+    command: async () => 'pnpm dev',
+    rerun: () => {},
     onData: (cb) => (dataCbs.push(cb), () => {}),
     onExit: () => () => {},
   },
   pane: { onCwd: () => () => {} },
+  cli: { onRequest: () => () => {}, reply: () => {}, ready: () => {}, pathGet: async () => false, pathSet: async (on) => on },
   project: { onSlept: () => () => {} },
   app: { quit: () => {} },
   update: {

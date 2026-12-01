@@ -23,14 +23,25 @@ const api: LantermApi = {
     pasteMode: (paneId) => ipcRenderer.invoke(IPC.ptyPasteMode, paneId),
     pasteNative: (paneId) => ipcRenderer.send(IPC.ptyPasteNative, paneId),
     busy: (paneIds) => ipcRenderer.invoke(IPC.ptyBusy, paneIds),
+    command: (paneId) => ipcRenderer.invoke(IPC.ptyCommand, paneId),
+    rerun: (paneId) => ipcRenderer.send(IPC.ptyRerun, paneId),
     onData: (cb) => listen<[string, string]>(IPC.ptyData, cb),
     onExit: (cb) => listen<[string, number]>(IPC.ptyExit, cb),
   },
   pane: {
     onCwd: (cb) => listen<[string, string]>(IPC.paneCwd, cb),
   },
+  cli: {
+    onRequest: (cb) => listen<[number, string, Record<string, unknown>]>(IPC.cliRequest, cb),
+    reply: (id, ok, data) => ipcRenderer.send(IPC.cliReply, id, ok, data),
+    ready: () => ipcRenderer.send(IPC.cliReady),
+    pathGet: () => ipcRenderer.invoke(IPC.cliPathGet),
+    pathSet: (on) => ipcRenderer.invoke(IPC.cliPathSet, on),
+  },
   project: {
     onSlept: (cb) => listen<[string]>(IPC.projectSlept, cb),
+    pickIcon: (folders) => ipcRenderer.invoke(IPC.projectPickIcon, folders),
+    pickFolder: () => ipcRenderer.invoke(IPC.projectPickFolder),
   },
   app: {
     quit: () => ipcRenderer.send(IPC.appQuit),

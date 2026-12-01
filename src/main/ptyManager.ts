@@ -1,6 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import * as pty from 'node-pty';
 import type { ShellKind, SpawnOptions } from '@shared/types';
-import { buildSpawn, parseOsc7 } from './shellIntegration';
+import { buildSpawn, parseOsc7, type PaneIdentity } from './shellIntegration';
 import { WinJob } from './winJob';
 
 /** Flush pending output after this many ms, or sooner when the buffer grows large. */
@@ -34,6 +35,23 @@ interface Session extends PaneRuntime {
   spareReady: boolean;
   /** PowerShell bound Lanterm's private paste chord (PSReadLine native multi-line paste). */
   psReadLinePaste: boolean;
+  /** Secret in the shell's LANTERM_TOKEN; identifies `latm` calls from this pane. */
+  token: string | null;
+  /** Command line running now (OSC 1337 lanterm-cmd, or typed by `latm run`). */
+  command: string | null;
+  /** Last command line the pane ran. */
+  lastCommand: string | null;
+  lastExit: number | null;
+}
+
+/** What a pane is doing, for `latm panes` and friends. */
+export type PaneStatus = 'starting' | 'prompt' | 'running' | 'exited' | 'stopped';
+
+export interface PaneInfo {
+  status: PaneStatus;
+  command: string | null;
+  lastCommand: string | null;
+  lastExit: number | null;
 }
 
 export interface PtyEvents {
@@ -42,10 +60,19 @@ export interface PtyEvents {
   cwd(paneId: string, cwd: string): void;
 }
 
+interface Waiter {
+  paneId: string;
+  /** Called on every output chunk of the pane (and every 100 ms with ''); true = done. */
+  check(s: Session | undefined, chunk: string): boolean;
+  done(ok: boolean): void;
+}
+
 type PsExe = 'pwsh' | 'powershell';
 
 /** OSC 1337 payload our shell integration uses to report the background job count. */
 const JOBS_PREFIX = 'lanterm-jobs=';
+/** OSC 1337 payload: the command line about to run, base64 (UTF-8). */
+const CMD_PREFIX = 'lanterm-cmd=';
 const debug = process.env['LANTERM_DEBUG'] ? (...a: unknown[]) => console.log('[pty]', ...a) : () => {};
 
 export class PtyManager {
@@ -58,19 +85,107 @@ export class PtyManager {
   private spares = new Map<PsExe, Session>();
   private refillTimers = new Map<PsExe, NodeJS.Timeout>();
   private disposed = false;
+  /** Exit codes of panes whose shell exited on its own (cleared on respawn / kill). */
+  private exited = new Map<string, number>();
+  private waiters = new Set<Waiter>();
+  private waitTimer: NodeJS.Timeout | null = null;
 
   constructor(private events: PtyEvents) {}
 
   spawn(paneId: string, opts: SpawnOptions): void {
     this.kill(paneId);
-    if (opts.shell.type === 'powershell' && this.adoptSpare(paneId, opts.shell.exe, opts)) return;
-    const session = this.start(paneId, opts.shell, opts.cwd, opts.cols, opts.rows, false);
+    const ident: PaneIdentity = { paneId, token: randomBytes(24).toString('base64url') };
+    if (opts.shell.type === 'powershell' && this.adoptSpare(ident, opts.shell.exe, opts)) return this.poke(paneId);
+    const session = this.start(ident, opts.shell, opts.cwd, opts.cols, opts.rows, false);
     if (!session) {
       // Typically a cwd that no longer exists: retry in the home directory.
       if (!opts.cwd) throw new Error('could not start shell');
-      this.start(paneId, opts.shell, '', opts.cols, opts.rows, false);
+      this.start(ident, opts.shell, '', opts.cols, opts.rows, false);
     }
     if (opts.shell.type === 'powershell') this.scheduleSpare(opts.shell.exe);
+    this.poke(paneId);
+  }
+
+  /** The pane whose shell was given this LANTERM_TOKEN, if it is still running. */
+  paneForToken(token: string): string | null {
+    if (!token) return null;
+    for (const [id, s] of this.sessions) if (s.token === token) return id;
+    return null;
+  }
+
+  info(paneId: string): PaneInfo {
+    const s = this.sessions.get(paneId);
+    if (!s) {
+      const exited = this.exited.has(paneId);
+      return { status: exited ? 'exited' : 'stopped', command: null, lastCommand: null, lastExit: exited ? this.exited.get(paneId)! : null };
+    }
+    const status: PaneStatus = this.commandRunning(paneId) ? 'running' : s.mark === null ? 'starting' : 'prompt';
+    return { status, command: s.command, lastCommand: s.lastCommand, lastExit: s.lastExit };
+  }
+
+  /**
+   * A foreground command is running. Shells with shell integration say so (OSC 133 C); cmd has no
+   * pre-exec hook, so there it also means "the shell has child processes" (see noteCommand).
+   */
+  commandRunning(paneId: string): boolean {
+    const s = this.sessions.get(paneId);
+    if (!s) return false;
+    if (s.mark === 'C') return true;
+    return s.shell.type === 'cmd' && this.processCount(paneId) > 1;
+  }
+
+  /** At its prompt (shell integration seen, no command running). */
+  atPrompt(paneId: string): boolean {
+    const s = this.sessions.get(paneId);
+    return !!s && s.mark !== null && !this.commandRunning(paneId);
+  }
+
+  /** Remember a command line Lanterm typed into the pane (`latm run`); cmd can't report its own. */
+  noteCommand(paneId: string, command: string): void {
+    const s = this.sessions.get(paneId);
+    if (!s) return;
+    // cmd has no pre-exec hook: this is the only way it learns what runs. Treat it as "command
+    // started" (like OSC 133 C) until cmd prints its next prompt — process counts alone can't tell
+    // when a batch file is still running (e.g. asking "Terminate batch job (Y/N)?").
+    s.lastCommand = command;
+    if (s.shell.type === 'cmd') {
+      s.command = command;
+      s.mark = 'C';
+    }
+  }
+
+  /**
+   * Resolves true once `check` passes (tested on every output chunk of the pane and every 100 ms),
+   * false after `timeoutMs`.
+   */
+  waitFor(paneId: string, check: Waiter['check'], timeoutMs: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      if (check(this.sessions.get(paneId), '')) return resolve(true);
+      const timer = setTimeout(() => w.done(false), timeoutMs);
+      const w: Waiter = {
+        paneId,
+        check,
+        done: (ok) => {
+          clearTimeout(timer);
+          this.waiters.delete(w);
+          if (this.waiters.size === 0 && this.waitTimer) {
+            clearInterval(this.waitTimer);
+            this.waitTimer = null;
+          }
+          resolve(ok);
+        },
+      };
+      this.waiters.add(w);
+      this.waitTimer ??= setInterval(() => {
+        for (const x of [...this.waiters]) this.poke(x.paneId);
+      }, 100);
+    });
+  }
+
+  private poke(paneId: string, chunk = ''): void {
+    if (this.waiters.size === 0) return;
+    const s = this.sessions.get(paneId);
+    for (const w of [...this.waiters]) if (w.paneId === paneId && w.check(s, chunk)) w.done(true);
   }
 
   /** Keep a spare of this PowerShell flavour ready (e.g. the default shell, at startup). */
@@ -94,6 +209,7 @@ export class PtyManager {
 
   /** Kills the pane's shell and its whole process tree. */
   kill(paneId: string): void {
+    this.exited.delete(paneId);
     const s = this.sessions.get(paneId);
     if (!s) return;
     this.sessions.delete(paneId);
@@ -150,8 +266,10 @@ export class PtyManager {
 
   // ---- internals ----
 
-  private start(paneId: string | null, shell: ShellKind, cwd: string, cols: number, rows: number, spare: boolean): Session | null {
-    const cmd = buildSpawn(shell, cwd, spare);
+  /** `ident` null = an unassigned spare. */
+  private start(ident: PaneIdentity | null, shell: ShellKind, cwd: string, cols: number, rows: number, spare: boolean): Session | null {
+    const paneId = ident?.paneId ?? null;
+    const cmd = buildSpawn(shell, cwd, spare, ident ?? undefined);
     let proc: pty.IPty;
     try {
       proc = pty.spawn(cmd.file, cmd.args, {
@@ -174,6 +292,10 @@ export class PtyManager {
       oscTail: '',
       spareReady: false,
       psReadLinePaste: false,
+      token: ident?.token ?? null,
+      command: null,
+      lastCommand: null,
+      lastExit: null,
       shell,
       mark: null,
       jobs: 0,
@@ -197,6 +319,7 @@ export class PtyManager {
       s.buffer += data;
       if (s.buffer.length >= BATCH_MAX_BYTES) this.flush(s);
       else if (!s.timer) s.timer = setTimeout(() => this.flush(s), BATCH_MS);
+      this.poke(s.paneId, data);
     });
     proc.onExit(({ exitCode }) => {
       if (s.paneId === null) {
@@ -210,25 +333,29 @@ export class PtyManager {
       if (this.sessions.get(s.paneId) !== s) return; // killed on purpose
       this.sessions.delete(s.paneId);
       s.job?.close();
+      this.exited.set(s.paneId, exitCode);
       this.events.exit(s.paneId, exitCode);
+      this.poke(s.paneId);
     });
     return s;
   }
 
-  private adoptSpare(paneId: string, exe: PsExe, opts: SpawnOptions): boolean {
+  private adoptSpare(ident: PaneIdentity, exe: PsExe, opts: SpawnOptions): boolean {
     const s = this.spares.get(exe);
     debug('adopt?', exe, s ? (s.spareReady ? 'ready' : 'not ready') : 'none');
     if (!s || !s.spareReady) return false;
     this.spares.delete(exe);
-    s.paneId = paneId;
-    this.sessions.set(paneId, s);
+    s.paneId = ident.paneId;
+    s.token = ident.token;
+    this.sessions.set(ident.paneId, s);
     try {
       s.proc.resize(Math.max(1, opts.cols), Math.max(1, opts.rows));
     } catch {
       // ignore
     }
-    // The spare is waiting (no echo) for "<folder>\r"; the prompt follows immediately.
-    s.proc.write(opts.cwd.replace(/[\r\n]/g, '') + '\r');
+    // The spare is waiting (no echo) for "<folder>|<pane id>|<token>\r" (a Windows path never
+    // contains '|'); it sets LANTERM_PANE / LANTERM_TOKEN and the prompt follows immediately.
+    s.proc.write([opts.cwd, ident.paneId, ident.token].join('|').replace(/[\r\n]/g, '') + '\r');
     if (s.buffer) this.flush(s);
     this.scheduleSpare(exe);
     return true;
@@ -274,8 +401,17 @@ export class PtyManager {
       } else if (code === '133') {
         const mark = payload[0];
         if (mark === 'A' || mark === 'B' || mark === 'C' || mark === 'D') s.mark = mark;
+        if (mark === 'D') {
+          const exit = parseInt(payload.slice(2), 10);
+          if (!Number.isNaN(exit)) s.lastExit = exit;
+        }
+        // Back at a prompt: nothing is running.
+        if (mark !== 'C') s.command = null;
       } else if (code === '1337') {
-        if (payload.startsWith(JOBS_PREFIX)) s.jobs = parseInt(payload.slice(JOBS_PREFIX.length), 10) || 0;
+        if (payload.startsWith(CMD_PREFIX)) {
+          const text = Buffer.from(payload.slice(CMD_PREFIX.length), 'base64').toString('utf8').trim();
+          if (text) s.command = s.lastCommand = text;
+        } else if (payload.startsWith(JOBS_PREFIX)) s.jobs = parseInt(payload.slice(JOBS_PREFIX.length), 10) || 0;
         else if (payload === 'lanterm-paste=psreadline') s.psReadLinePaste = true;
         else if (payload === 'lanterm-spare-ready') {
           s.spareReady = true;

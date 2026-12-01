@@ -33,6 +33,24 @@
   ]);
   let page: HTMLElement;
 
+  // Command line: whether `latm` is on the user PATH (read from Windows, not stored in Lanterm).
+  let cliOnPath = $state<boolean | null>(null);
+  let cliBusy = $state(false);
+  let cliError = $state('');
+  void window.lanterm.cli.pathGet().then((v) => (cliOnPath = v));
+  async function setCliOnPath(on: boolean) {
+    cliBusy = true;
+    cliError = '';
+    try {
+      cliOnPath = await window.lanterm.cli.pathSet(on);
+    } catch {
+      cliError = 'Windows did not let Lanterm change your PATH.';
+      cliOnPath = await window.lanterm.cli.pathGet();
+    } finally {
+      cliBusy = false;
+    }
+  }
+
   const colorRows: { key: ThemeKey; label: string; presets?: string[] }[] = [
     { key: 'accent', label: 'Accent', presets: ['#0e7ad3', '#3b82f6', '#8b5cf6', '#d946ef', '#e5484d', '#f97316', '#e5a50a', '#30a46c', '#12a594', '#6b7280'] },
     { key: 'background', label: 'Background', presets: ['#1e1e1e', '#121212', '#0d1117', '#1a1b26', '#282a36', '#272822', '#002b36', '#ffffff'] },
@@ -158,6 +176,20 @@
         <div class="row">
           <label for="start-with-windows">Start with Windows</label>
           <Switch id="start-with-windows" label="Start with Windows" checked={s.startWithWindows} onchange={(v) => (s.startWithWindows = v)} />
+        </div>
+      </div>
+
+      <h2>Command line</h2>
+      <div class="card">
+        <div class="row">
+          <div class="stack">
+            <label for="cli-path">Make <code>latm</code> available in other terminals</label>
+            <span class="note" class:error={!!cliError} role="status"
+              >{cliError ||
+                'Lanterm panes always have it. This adds it to your Windows PATH for other terminals, WSL and scripts (new terminals only). Run latm help to see what it does.'}</span
+            >
+          </div>
+          <Switch id="cli-path" label="Make latm available in other terminals" checked={!!cliOnPath} onchange={(v) => !cliBusy && setCliOnPath(v)} />
         </div>
       </div>
 
@@ -311,6 +343,10 @@
   }
   .ps {
     color: #6fbf73;
+  }
+  code {
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 0.95em;
   }
   .stack {
     display: flex;

@@ -9,11 +9,15 @@ interface Store {
   shells: ShellOption[];
   /** Projects whose shells are running (or should be). Others are sleeping. */
   awake: Record<string, boolean>;
+  /** A short message shown over a pane for a few seconds (e.g. "Restarted by latm"). */
+  paneNotice: Record<string, string>;
   /** Exit code of panes whose shell has exited. */
   exited: Record<string, number>;
   searchPaneId: string | null;
   settingsOpen: boolean;
   renamingProjectId: string | null;
+  /** Pane whose name is being edited in its header. */
+  renamingPaneId: string | null;
   /** The one open confirmation dialog (rendered by App). */
   confirm: ConfirmRequest | null;
 }
@@ -33,9 +37,11 @@ export const store: Store = $state({
   shells: [],
   awake: {},
   exited: {},
+  paneNotice: {},
   searchPaneId: null,
   settingsOpen: false,
   renamingProjectId: null,
+  renamingPaneId: null,
   confirm: null,
 });
 
@@ -91,6 +97,13 @@ export async function init(): Promise<void> {
   void window.lanterm.shells.list().then((s) => (store.shells = s));
 }
 
+const noticeTimers = new Map<string, ReturnType<typeof setTimeout>>();
+export function notify(paneId: string, text: string): void {
+  store.paneNotice[paneId] = text;
+  clearTimeout(noticeTimers.get(paneId));
+  noticeTimers.set(paneId, setTimeout(() => delete store.paneNotice[paneId], 4000));
+}
+
 // ---- projects ----
 
 export function showProject(id: string): void {
@@ -112,6 +125,27 @@ export function addProject(): void {
   store.renamingProjectId = project.id;
 }
 
+/**
+ * A project with one terminal in `cwd` ("New project from folder…", `latm new`).
+ * `show` switches to it; otherwise `wake` starts its shell in the background.
+ */
+export function addProjectAt(name: string, shell: ShellKind, cwd: string, opts: { show: boolean; wake?: boolean }): { project: Project; pane: Pane } {
+  const pane: Pane = { id: newId(), shell, cwd };
+  const project: Project = { id: newId(), name: name.trim() || 'Project', root: leafOf(pane), activePaneId: pane.id };
+  ui().projects.push(project);
+  if (opts.show) showProject(project.id);
+  else if (opts.wake) store.awake[project.id] = true;
+  return { project, pane };
+}
+
+/** "New project from folder…": pick a folder, open a project with a terminal there. */
+export async function addProjectFromFolder(): Promise<void> {
+  const picked = await window.lanterm.project.pickFolder();
+  if (!picked) return;
+  const shell = picked.shell ?? ($state.snapshot(ui().settings.defaultShell) as ShellKind);
+  addProjectAt(picked.name, shell, picked.shell ? picked.cwd : translateCwd(picked.cwd, { type: 'cmd' }, shell) || picked.cwd, { show: true });
+}
+
 export function renameProject(id: string, name: string): void {
   const p = projectById(id);
   if (p?.scratch) return;
@@ -124,6 +158,23 @@ export function setProjectColor(id: string, color: string | undefined): void {
   if (!p) return;
   if (color) p.color = color;
   else delete p.color;
+}
+
+/** Sets (data URL) or removes (undefined) a project's icon. */
+export function setProjectIcon(id: string, icon: string | undefined): void {
+  const p = projectById(id);
+  if (!p) return;
+  if (icon === undefined) delete p.icon;
+  else p.icon = icon;
+}
+
+/** "Set icon…": the user picks an image file, starting in the project's folder. */
+export async function pickProjectIcon(p: Project): Promise<void> {
+  const folders = allPanes(p.root)
+    .filter((x) => x.cwd)
+    .map((x) => ({ shell: $state.snapshot(x.shell) as ShellKind, cwd: x.cwd }));
+  const icon = await window.lanterm.project.pickIcon(folders);
+  if (icon) setProjectIcon(p.id, icon);
 }
 
 /** Moves a user project to `toIndex` within the user-project list (Quick shell stays first). */
@@ -171,10 +222,27 @@ export function setActivePane(project: Project, paneId: string): void {
   if (project.activePaneId !== paneId) project.activePaneId = paneId;
 }
 
-export function split(project: Project, source: Pane, dir: SplitDir, shell?: ShellKind): void {
+/**
+ * Splits `source`; the new pane opens in the same folder (translated across Windows ↔ WSL).
+ * `focus: false` (CLI) keeps the active pane, so the keyboard stays where the user is typing.
+ */
+export function split(project: Project, source: Pane, dir: SplitDir, shell?: ShellKind, opts: { name?: string; focus?: boolean } = {}): Pane {
   const target = shell ?? source.shell;
   const pane: Pane = { id: newId(), shell: $state.snapshot(target) as ShellKind, cwd: translateCwd(source.cwd, source.shell, target) };
+  if (opts.name) pane.name = opts.name;
+  const active = project.activePaneId;
   splitPane(project, source.id, dir, pane);
+  if (opts.focus === false) project.activePaneId = active;
+  return pane;
+}
+
+/** Names a pane (shown in its header; `latm` finds it by name). Empty clears it. */
+export function setPaneName(paneId: string, name: string): void {
+  const pane = paneById(paneId);
+  if (!pane) return;
+  const n = name.trim().slice(0, 60);
+  if (n) pane.name = n;
+  else delete pane.name;
 }
 
 export function closePane(project: Project, paneId: string): void {
@@ -225,9 +293,10 @@ export function openFirstPane(project: Project, shell: ShellKind): void {
   project.activePaneId = pane.id;
 }
 
-export function restartPane(paneId: string): void {
+/** Restarts the pane's shell. `focus: false` for requests from the CLI (don't take the keyboard). */
+export function restartPane(paneId: string, focus = true): void {
   delete store.exited[paneId];
-  terminals.restart(paneId);
+  terminals.restart(paneId, focus);
 }
 
 /** Looks up the live Pane object (shell + current cwd) for spawning. */

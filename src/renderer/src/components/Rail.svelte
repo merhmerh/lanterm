@@ -83,6 +83,7 @@
 
   <div class="list">
     {#each projects as p (p.id)}
+      {@const icon = p.icon}
       <button
         class="badge"
         class:visible={p.id === visibleId}
@@ -94,7 +95,7 @@
         onclick={() => showProject(p.id)}
         oncontextmenu={(e) => openMenu(e, p)}
       >
-        {labels.get(p.id)}
+        {#if icon}<img class="picon" src={icon} alt="" draggable="false" />{:else}{labels.get(p.id)}{/if}
       </button>
     {/each}
   </div>
@@ -208,6 +209,11 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     cursor: pointer;
+  }
+  .picon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
   }
   .badge.quick {
     margin-top: 2px;

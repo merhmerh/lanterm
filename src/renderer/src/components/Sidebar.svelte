@@ -3,6 +3,7 @@
   import type { Project } from '@shared/types';
   import {
     addProject,
+    addProjectFromFolder,
     moveProject,
     renameProject,
     scratchProject,
@@ -113,6 +114,23 @@
     return { anchor: btn, side: 'right', keyboard: e.detail === 0 };
   }
 
+  function openAddMenu(e: MouseEvent) {
+    menu = {
+      anchor: e.currentTarget as HTMLElement,
+      side: 'bottom',
+      keyboard: e.detail === 0,
+      items: [
+        {
+          label: 'New project from folder…',
+          action: () => {
+            filter = '';
+            void addProjectFromFolder();
+          },
+        },
+      ],
+    };
+  }
+
   function openMenu(e: MouseEvent, p: Project, atPointer = false) {
     menuFor = p.id;
     menu = {
@@ -178,13 +196,18 @@
 
   <div class="title">
     <span>Projects</span>
-    <button
-      class="add"
-      onclick={() => {
-        filter = '';
-        addProject();
-      }}
-    ><Icon name="plus" size={16} /> New</button>
+    <span class="add-group">
+      <button
+        class="add"
+        onclick={() => {
+          filter = '';
+          addProject();
+        }}
+      ><Icon name="plus" size={16} /> New</button
+      ><button class="add-more" {@attach tip('More ways to add')} aria-label="More ways to add a project" onclick={openAddMenu}
+        ><Icon name="down" size={14} /></button
+      >
+    </span>
   </div>
 
   {#if showFilter}
@@ -209,6 +232,7 @@
   <ul class="list" bind:this={listEl} ondragover={(e) => e.preventDefault()} ondrop={onDrop}>
     {#each shown as p (p.id)}
       {@const i = projects.indexOf(p)}
+      {@const icon = p.icon}
       <li
         class="item"
         data-project-id={p.id}
@@ -236,7 +260,7 @@
       >
         {#if store.renamingProjectId === p.id}
           <div class="main">
-            {#if p.color}<span class="swatch" aria-hidden="true"></span>{/if}
+            {#if icon}<img class="picon" src={icon} alt="" draggable="false" />{:else if p.color}<span class="swatch" aria-hidden="true"></span>{/if}
             <input
               class="rename"
               aria-label="Project name"
@@ -254,7 +278,7 @@
             onclick={() => showProject(p.id)}
             ondblclick={() => (store.renamingProjectId = p.id)}
           >
-            {#if p.color}<span class="swatch" aria-hidden="true"></span>{/if}
+            {#if icon}<img class="picon" src={icon} alt="" draggable="false" />{:else if p.color}<span class="swatch" aria-hidden="true"></span>{/if}
             <span class="name">{p.name}</span>
           </button>
           <button class="icon more" {@attach tip('More')} aria-label="Project options for {p.name}" onclick={(e) => openMenu(e, p)}
@@ -380,14 +404,38 @@
     border: 1px solid var(--border-strong);
     cursor: pointer;
   }
-  .add:hover {
+  .add:hover,
+  .add-more:hover {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
   }
-  .add:focus-visible {
+  .add:focus-visible,
+  .add-more:focus-visible {
     outline: 1px solid var(--accent);
     outline-offset: 1px;
+  }
+  /* "+ New" with a small arrow for other ways to add (New project from folder…). */
+  .add-group {
+    display: inline-flex;
+  }
+  .add-group .add {
+    border-radius: 5px 0 0 5px;
+  }
+  .add-more {
+    all: unset;
+    box-sizing: border-box;
+    width: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    border-radius: 0 5px 5px 0;
+    color: var(--fg);
+    background: var(--input-bg);
+    border: 1px solid var(--border-strong);
+    border-left: none;
+    cursor: pointer;
   }
   .list {
     flex: 1;
@@ -459,6 +507,14 @@
     height: 8px;
     border-radius: 50%;
     background: var(--pc);
+  }
+  /* The project's icon (Set icon… or `latm set-icon`); replaces the color dot. */
+  .picon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0 -4px;
+    object-fit: contain;
   }
   .name {
     overflow: hidden;

@@ -1,7 +1,7 @@
 // Registry of xterm.js instances, keyed by pane id. Terminals live here — not inside Svelte
 // components — so re-parenting a pane in the split tree (which remounts its component) never
 // restarts its shell. Components only attach/detach the terminal's DOM element.
-import { Terminal, type ITheme } from '@xterm/xterm';
+import { Terminal, type IMarker, type ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { SerializeAddon } from '@xterm/addon-serialize';
@@ -45,6 +45,9 @@ export interface Entry {
   opened: boolean;
   spawned: boolean;
   onFocus: () => void;
+  /** Where the last command's output starts / ends (OSC 133 C / D), for `latm read --last-command`. */
+  cmdStart: IMarker | null;
+  cmdEnd: IMarker | null;
 }
 
 const entries = new Map<string, Entry>();
@@ -89,7 +92,31 @@ function create(paneId: string): Entry {
   const el = document.createElement('div');
   el.className = 'xterm-host';
 
-  const entry: Entry = { term, fit, search, serialize, webgl: null, el, opened: false, spawned: false, onFocus: () => {} };
+  const entry: Entry = {
+    term,
+    fit,
+    search,
+    serialize,
+    webgl: null,
+    el,
+    opened: false,
+    spawned: false,
+    onFocus: () => {},
+    cmdStart: null,
+    cmdEnd: null,
+  };
+  // Shell integration marks (also read by main): remember where command output begins and ends.
+  term.parser.registerOscHandler(133, (data) => {
+    if (data[0] === 'C') {
+      entry.cmdStart?.dispose();
+      entry.cmdEnd?.dispose();
+      entry.cmdStart = term.registerMarker(0) ?? null;
+      entry.cmdEnd = null;
+    } else if (data[0] === 'D' && entry.cmdStart && !entry.cmdEnd) {
+      entry.cmdEnd = term.registerMarker(0) ?? null;
+    }
+    return false; // not consumed: nothing else to do with it
+  });
 
   const clip = clipboardKeyHandler(term, paneId);
   term.attachCustomKeyEventHandler((e) => {
@@ -190,14 +217,42 @@ export function get(paneId: string): Entry | undefined {
   return entries.get(paneId);
 }
 
-export function restart(paneId: string): void {
+/**
+ * Text of a pane as the user sees it (wrapped rows joined back into lines, trailing blanks dropped):
+ * the last `lines` lines, or only the last command's output. null = no terminal (project asleep).
+ */
+export function readText(paneId: string, opts: { lines: number; lastCommand: boolean }): string | null {
+  const e = entries.get(paneId);
+  if (!e) return null;
+  const b = e.term.buffer.active;
+  let from = 0;
+  let to = b.length;
+  if (opts.lastCommand) {
+    if (!e.cmdStart || e.cmdStart.isDisposed || e.cmdStart.line < 0) throw new Error('No command output to read in that pane (its shell has not reported a command yet, or it scrolled away).');
+    from = e.cmdStart.line;
+    if (e.cmdEnd && !e.cmdEnd.isDisposed && e.cmdEnd.line >= from) to = e.cmdEnd.line;
+  }
+  const out: string[] = [];
+  for (let i = from; i < to; i++) {
+    const line = b.getLine(i);
+    if (!line) continue;
+    const text = line.translateToString(true);
+    if (line.isWrapped && out.length) out[out.length - 1] += text;
+    else out.push(text);
+  }
+  while (out.length && !out[out.length - 1]!.trim()) out.pop();
+  const n = Math.max(1, Math.min(opts.lines, 10_000));
+  return out.slice(-n).join('\n');
+}
+
+export function restart(paneId: string, focus = true): void {
   const e = entries.get(paneId);
   if (!e) return;
   window.lanterm.pty.kill(paneId);
   e.spawned = false;
   e.term.reset();
   fitAndSpawn(paneId);
-  e.term.focus();
+  if (focus) e.term.focus();
 }
 
 export function dispose(paneId: string, opts: { kill: boolean; snapshot?: boolean }): void {

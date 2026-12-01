@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { app } from 'electron';
 import type { ShellKind } from '@shared/types';
+import { pipeName } from './cli/pipeName';
 import { pwshPath } from './shells';
 
 export function integrationDir(): string {
@@ -34,15 +35,39 @@ export interface SpawnCommand {
   env: Record<string, string>;
 }
 
+/** Who a pane's shell is, for the `latm` CLI (see main/cli). */
+export interface PaneIdentity {
+  paneId: string;
+  /** Per-spawn secret: proves a `latm` call comes from inside this pane. */
+  token: string;
+}
+
+/** Variables the `latm` CLI reads; shared with WSL (both ways) through WSLENV. */
+const CLI_ENV = ['LANTERM_PIPE', 'LANTERM_PANE', 'LANTERM_TOKEN'];
+
 /**
  * `spare: true` builds a pre-warmed PowerShell that waits for its folder on stdin
- * (see lanterm-spare.ps1 and SparePool).
+ * (see lanterm-spare.ps1 and SparePool). A spare gets its identity on adoption instead.
  */
-export function buildSpawn(shell: ShellKind, cwd: string, spare = false): SpawnCommand {
+export function buildSpawn(shell: ShellKind, cwd: string, spare = false, ident?: PaneIdentity): SpawnCommand {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
   env['TERM_PROGRAM'] = 'lanterm';
   env['COLORTERM'] = 'truecolor';
+  // The `latm` / `lanterm` CLI for every shell; WSL appends the Windows PATH, so it is also there in a
+  // `wsl` started from a Windows pane. Appended: never shadows the user's commands.
+  const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'Path';
+  env[pathKey] = [env[pathKey], join(integrationDir(), 'bin')].filter(Boolean).join(';');
+  // Lanterm itself may run inside a Lanterm pane (dev): never pass that pane's identity on.
+  delete env['LANTERM_PANE'];
+  delete env['LANTERM_TOKEN'];
+  env['LANTERM_PIPE'] = pipeName();
+  if (ident) {
+    env['LANTERM_PANE'] = ident.paneId;
+    env['LANTERM_TOKEN'] = ident.token;
+  }
+  const wslenv = (env['WSLENV'] ?? '').split(':').filter((v) => v && !CLI_ENV.includes(v.split('/')[0]!));
+  env['WSLENV'] = [...wslenv, ...CLI_ENV].join(':');
   const home = homedir();
 
   switch (shell.type) {

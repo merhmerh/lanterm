@@ -24,6 +24,7 @@ Close the app → reopen → every project has the same layout, same shells, sam
 
 ### Projects & layout
 - A **sidebar** lists projects. Add, rename, reorder, delete from the UI.
+- A project can show its **own icon** before its name instead of the color dot: **Set icon…** in the project menu picks an image file, or typing `latm set-icon` in one of its panes finds the project's favicon / app icon / logo (from that folder up to the repo root, and one level into subfolders like `ui/`). **Remove icon** goes back to the dot.
 - **One project on screen at a time.** Clicking a project shows its layout.
 - A **Quick shell** button sits above the project list: a projectless terminal for one-off work. It has its own split layout (restored like a project) but can't be renamed, reordered or deleted.
 - Each project has its own **split layout** (a tree of horizontal/vertical splits), with draggable dividers.
@@ -60,6 +61,23 @@ Optional (later): snapshot the last ~1000 lines of each pane on sleep and show t
 - A new version downloads in the background and installs **the next time Lanterm starts**, behind a small "Updating Lanterm to x.y.z" window, so a launch never looks dead. The layout survives as always.
 - When an update is ready, the sidebar shows an update button and Settings offers **Restart now** (asks first if commands are running). The tray menu has **Restart to update** too.
 - A failed install never blocks startup: after 30 s Lanterm starts normally and doesn't retry that download.
+
+### Command line (`latm`, also `lanterm`)
+For people and for AI coding agents running in a pane (e.g. "restart the dev server" restarts the pane that runs `pnpm dev` instead of starting a second one). An extra, never the only way: every command maps to something in the UI.
+- Available in every pane (PowerShell, cmd, bash, zsh, fish, and a `wsl` typed inside a Windows pane). Readable tables by default, `--json` for scripts; exit codes 0 ok, 1 error, 2 not found / ambiguous, 3 Lanterm not running, 4 refused.
+- Addressing is project first, then pane: `project:pane`. Each part is a short id (a unique prefix of the UUID, 4+ characters), a name, or for panes the command it runs or ran last (`web:"pnpm dev"`). Inside a pane, the project can be left out (this pane's project).
+- Commands: `start`, `new [folder]` (project with one terminal there, named after the folder; alias `project-setup`), `list`, `show`, `rename`, `sleep`, `set-icon`, `panes`, `up <command>` (restart the pane running / named after the command, or split and start it in a new pane named after it — what agents use for dev servers), `restart [target]` (Ctrl+C the command and run it again; `--shell` restarts the shell), `stop`, `run <target> <command>`, `send <target> <text>`, `read [target]` (screen text; `--last-command`), `split`, `name`, `focus`, `notify`, `help`, `version`, and for agents `setup-mcp`, `mcp`, `hook`.
+- Lanterm learns a pane's command line from shell integration (PowerShell, bash, zsh, fish); in cmd only commands typed by `latm run` are known. The pane menu offers the same as **Restart “<command>”**.
+- Safety: interrupting a running command (`restart`, `stop`, `up`) happens without asking but shows a notice over that pane ("Restarted … (latm)"); `run` never types into a busy pane and `up` never touches a pane busy with a different command; nothing closes panes or deletes projects. CLI splits never take the keyboard. From outside a Lanterm pane (no pane token) only `start`, `new`, `list`, `show`, `focus`, `set-icon`, `panes`, `read` and `version` work.
+- **AI agents**: tell the agent to run `latm setup-mcp` (or `latm help --ai`). It prints steps the agent follows to connect itself: register Lanterm's MCP server (`latm mcp`; tools `up`, `restart`, `stop`, `read`, `panes`, …, plus the rule "never start a dev server yourself, use `up`"), and, after asking the user, a Claude Code hook (`latm hook`) that blocks starting a second copy of a command another pane of the project runs. Lanterm itself never changes agent settings. Outside a Lanterm pane the MCP server only offers `list`, `panes`, `read` and the hook allows everything.
+- Settings → Command line → **Make `latm` available in other terminals** adds its folder to the user PATH (and removes it again).
+
+### Pane names
+- A pane can have a name ("dev server"): **Name this pane… / Rename…** in its ⋯ menu (or double-click the name), shown first in its header, saved with the layout. Empty removes it. `latm` finds panes by name; panes `latm up` creates are named after their command.
+
+### Adding projects
+- **+ New** creates an empty project (rename in place). Its arrow offers **New project from folder…**: pick a folder, get a project named after it with one terminal there (WSL folders under `\\wsl.localhost\…` open in that distro). `latm new` does the same from a terminal.
+- Commands that touch a sleeping project wake it quietly (the visible project doesn't change).
 
 ### Basics (must-have)
 - Copy/paste: Ctrl+Shift+C / Ctrl+Shift+V (also Ctrl+V, Shift+Insert), right-click copies a selection or pastes, Ctrl+C copies when there is a selection (otherwise interrupts). Copied lines have trailing padding trimmed.

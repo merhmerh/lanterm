@@ -5,5 +5,6 @@ function __lanterm_prompt --on-event fish_prompt
         $ec $hostname $PWD (count (jobs -p 2>/dev/null))
 end
 function __lanterm_preexec --on-event fish_preexec
-    printf '\e]133;C\a'
+    # The command line (base64) so `latm restart` can run it again, then "command started".
+    printf '\e]1337;lanterm-cmd=%s\a\e]133;C\a' (printf '%s' "$argv" | base64 | tr -d '\n')
 end

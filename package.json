@@ -8,11 +8,12 @@
   "main": "out/main/index.js",
   "scripts": {
     "postinstall": "install-electron",
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "node scripts/build-cli.mjs && electron-vite dev",
+    "build": "node scripts/build-cli.mjs && electron-vite build",
+    "build:cli": "node scripts/build-cli.mjs",
     "preview": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && svelte-check --tsconfig tsconfig.web.json",
-    "dist": "electron-vite build && electron-builder --win --x64 --publish never",
+    "dist": "node scripts/build-cli.mjs --required && electron-vite build && electron-builder --win --x64 --publish never",
     "release": "node scripts/release.mjs"
   },
   "dependencies": {

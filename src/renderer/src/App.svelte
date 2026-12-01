@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { closeConfirm, init, openFirstPane, requestDeleteProject, store } from './lib/store.svelte';
+  import { initCli } from './lib/cli';
   import { sameShell } from '@shared/types';
   import { themeVars } from '@shared/theme';
   import ConfirmDialog from './components/ConfirmDialog.svelte';
@@ -14,7 +15,10 @@
   let loaded = $state(false);
 
   onMount(() => {
-    void init().then(() => (loaded = true));
+    void init().then(() => {
+      loaded = true;
+      initCli();
+    });
     initUpdates();
 
     // Re-fit terminals when the window moves to a monitor with a different scale factor.
@@ -65,10 +69,10 @@
   $effect(() => {
     const p = store.ui?.projects.find((x) => x.id === store.ui?.visibleProjectId);
     const id = p?.activePaneId;
-    if (id && !store.renamingProjectId && !store.settingsOpen && !store.confirm)
+    if (id && !store.renamingProjectId && !store.renamingPaneId && !store.settingsOpen && !store.confirm)
       requestAnimationFrame(() => {
         // A dialog may have opened since (e.g. clicking ✕ on an inactive pane): don't steal its focus.
-        if (!store.confirm && !store.settingsOpen && !store.renamingProjectId) terminals.focus(id);
+        if (!store.confirm && !store.settingsOpen && !store.renamingProjectId && !store.renamingPaneId) terminals.focus(id);
       });
   });
 </script>

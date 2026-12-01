@@ -79,6 +79,13 @@ function validShell(v: unknown): ShellKind | null {
   return null;
 }
 
+/** A user-picked icon: a small image data URL (main makes them; ~32 px PNG or an SVG ≤ 64 KB). */
+function validIcon(v: unknown): v is string {
+  return typeof v === 'string' && v.startsWith('data:image/') && v.length <= 100_000;
+}
+
+const PANE_NAME_MAX = 60;
+
 function validNode(v: unknown): PaneNode | null {
   if (!isObj(v) || typeof v['id'] !== 'string') return null;
   if (v['kind'] === 'leaf') {
@@ -86,7 +93,9 @@ function validNode(v: unknown): PaneNode | null {
     if (!isObj(p) || typeof p['id'] !== 'string') return null;
     const shell = validShell(p['shell']);
     if (!shell) return null;
-    return { kind: 'leaf', id: v['id'], pane: { id: p['id'], shell, cwd: typeof p['cwd'] === 'string' ? p['cwd'] : '' } };
+    const name = typeof p['name'] === 'string' ? p['name'].trim().slice(0, PANE_NAME_MAX) : '';
+    const pane = { id: p['id'], shell, cwd: typeof p['cwd'] === 'string' ? p['cwd'] : '', ...(name ? { name } : {}) };
+    return { kind: 'leaf', id: v['id'], pane };
   }
   if (v['kind'] === 'split' && Array.isArray(v['children'])) {
     const children = v['children'].map(validNode).filter((c): c is PaneNode => c !== null);
@@ -122,6 +131,7 @@ export function validateState(raw: unknown): AppState | null {
       id: p['id'],
       name: typeof p['name'] === 'string' && p['name'].trim() ? p['name'] : 'Project',
       ...(typeof p['color'] === 'string' ? { color: p['color'] } : {}),
+      ...(validIcon(p['icon']) ? { icon: p['icon'] } : {}),
       root,
       activePaneId: active,
       ...(p['scratch'] === true ? { scratch: true as const } : {}),
@@ -161,6 +171,7 @@ export function validateState(raw: unknown): AppState | null {
   const scratch = scratches[0] ?? scratchProject(settings.defaultShell);
   scratch.name = SCRATCH_NAME;
   delete scratch.color;
+  delete scratch.icon;
   projects.splice(0, projects.length, scratch, ...others);
   const vis = raw['visibleProjectId'];
   return {

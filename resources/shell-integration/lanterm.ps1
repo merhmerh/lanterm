@@ -21,7 +21,9 @@ if (-not $global:__lanterm_loaded) {
     } catch { }
     function global:PSConsoleHostReadLine {
       $line = & $global:__lanterm_origReadLine
-      [Console]::Write("$([char]27)]133;C$([char]7)")
+      # The command line (base64) so `latm restart` can run it again, then "command started".
+      $cmd = if ($line -and $line.Trim()) { "$([char]27)]1337;lanterm-cmd=$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($line)))$([char]7)" } else { '' }
+      [Console]::Write("$cmd$([char]27)]133;C$([char]7)")
       $line
     }
   }

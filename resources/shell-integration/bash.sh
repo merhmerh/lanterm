@@ -17,4 +17,12 @@ if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
 else
   PROMPT_COMMAND="__lanterm_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 fi
-PS0="${PS0}"$'\033]133;C\007'
+# The command line about to run (base64, from history) so `latm restart` can run it again.
+# PS0 is expanded in a subshell just before each command; empty lines don't expand it.
+__lanterm_cmd() {
+  local h
+  h=$(HISTTIMEFORMAT= builtin history 1) || return
+  [[ $h =~ ^[[:space:]]*[0-9]+[*]?[[:space:]]+(.*)$ ]] || return
+  printf '\033]1337;lanterm-cmd=%s\007' "$(printf '%s' "${BASH_REMATCH[1]}" | base64 | tr -d '\n')"
+}
+PS0="${PS0}"'$(__lanterm_cmd)'$'\033]133;C\007'

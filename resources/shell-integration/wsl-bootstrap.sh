@@ -6,6 +6,8 @@
 __lanterm_si="$LANTERM_SI"
 if [ -n "$LANTERM_CWD" ]; then cd "$LANTERM_CWD" 2>/dev/null || cd "$HOME"; fi
 unset LANTERM_CWD
+# The `latm` / `lanterm` CLI, also when the distro doesn't append the Windows PATH.
+case ":$PATH:" in *":$__lanterm_si/bin:"*) ;; *) export PATH="$PATH:$__lanterm_si/bin" ;; esac
 __lanterm_shell=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)
 if [ -z "$__lanterm_shell" ] || [ ! -x "$__lanterm_shell" ]; then __lanterm_shell="${SHELL:-/bin/sh}"; fi
 [ -x "$__lanterm_shell" ] || __lanterm_shell=/bin/sh

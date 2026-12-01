@@ -5,3 +5,5 @@ resources/shell-integration/zsh/* text eol=lf
 *.ps1 text eol=crlf
 *.png binary
 *.ico binary
+resources/shell-integration/bin/latm text eol=lf
+resources/shell-integration/bin/lanterm text eol=lf

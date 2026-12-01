@@ -35,7 +35,8 @@ pnpm install       # Windows PowerShell only (node-pty native binary)
 pnpm dev           # run in development (F12 toggles DevTools)
 pnpm build         # production build -> out/
 pnpm typecheck     # tsc (main/preload/shared) + svelte-check (renderer)
-pnpm dist          # build + NSIS installer -> release/ (no native rebuild: node-pty/koffi are prebuilt N-API)
+pnpm build:cli     # Go: cli/ -> resources/shell-integration/bin/latm.exe + lanterm.exe (also run by dev/build)
+pnpm dist          # build (CLI required) + NSIS installer -> release/ (no native rebuild: node-pty/koffi are prebuilt N-API)
 pnpm release patch # bump version, commit, tag vX.Y.Z, push -> GitHub Actions publishes the release (auto-update feed)
 ```
 
@@ -47,7 +48,9 @@ Gotcha: the packaged app's main process shows a modal error dialog (looks like a
 
 From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\lanterm; pnpm typecheck"`.
 
-Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.lanterm`), `src/renderer` (Svelte app), `src/shared` (types + IPC channel names shared by all three). Built with electron-vite.
+Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.lanterm`), `src/renderer` (Svelte app), `src/shared` (types + IPC channel names shared by all three). Built with electron-vite. `cli/` is the `latm` command-line client (Go, no dependencies; talks to `src/main/cli` over a named pipe, see docs/decisions.md D17).
+
+The CLI needs **Go** (https://go.dev/dl; `scripts/build-cli.mjs` also finds it in `%LOCALAPPDATA%\Programs\go`). Without Go, `pnpm dev` / `pnpm build` warn and skip it; `pnpm dist` and CI fail. From WSL it cross-compiles (`GOOS=windows` is set by the script). The built `.exe`s are gitignored. Keep `cli/pipe.go` `pipeName` in sync with `src/main/cli/pipeName.ts`, and every CLI command backed by a UI action (product rule 2).
 
 ## Non-negotiable product rules
 

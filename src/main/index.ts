@@ -1,8 +1,14 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, Tray } from 'electron';
-import { IPC, type SpawnOptions, type UiState } from '@shared/types';
+import { IPC, type IconLookup, type SpawnOptions, type UiState } from '@shared/types';
+import { CliOps } from './cli/ops';
+import { RendererBridge } from './cli/rendererBridge';
+import { startCliServer } from './cli/server';
+import { CliError } from './cli/targets';
+import { cliOnPath, setCliOnPath } from './cli/userPath';
 import { IdleMonitor } from './idleMonitor';
 import { migrateLegacyData } from './legacyData';
+import { pickIcon, pickProjectFolder } from './projectIcon';
 import { PtyManager } from './ptyManager';
 import { listShells } from './shells';
 import { StateStore } from './stateStore';
@@ -27,8 +33,11 @@ function resource(name: string): string {
   return app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'resources', name);
 }
 
-function send(channel: string, ...args: unknown[]): void {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
+/** Sends to the renderer; false when there is no window to send to. */
+function send(channel: string, ...args: unknown[]): boolean {
+  if (!win || win.isDestroyed()) return false;
+  win.webContents.send(channel, ...args);
+  return true;
 }
 
 const updater = new Updater((status) => {
@@ -41,6 +50,9 @@ const ptys = new PtyManager({
   exit: (paneId, code) => send(IPC.ptyExit, paneId, code),
   cwd: (paneId, cwd) => send(IPC.paneCwd, paneId, cwd),
 });
+
+// The `latm` CLI (src/main/cli, client in cli/). Created in whenReady (needs the store).
+let cliOps: CliOps;
 
 function showWindow(): void {
   if (!win) return;
@@ -174,6 +186,20 @@ function registerIpc(): void {
   ipcMain.handle(IPC.ptyPasteMode, (_e, paneId: string) => ptys.pasteMode(paneId));
   ipcMain.handle(IPC.ptyBusy, (_e, paneIds: string[]) => paneIds.some((id) => ptys.busy(id)));
   ipcMain.on(IPC.ptyPasteNative, (_e, paneId: string) => ptys.pasteNative(paneId));
+  ipcMain.handle(IPC.ptyCommand, (_e, paneId: string) => {
+    const info = ptys.info(paneId);
+    return info.command ?? info.lastCommand;
+  });
+  // Pane menu "Restart <command>": same as `latm restart` (failures show as a notice over the pane).
+  ipcMain.on(IPC.ptyRerun, (_e, paneId: string) => {
+    void cliOps.rerun(paneId).catch((err: unknown) => {
+      if (err instanceof CliError) send(IPC.cliRequest, 0, 'notice', { paneId, text: err.message });
+    });
+  });
+  ipcMain.handle(IPC.projectPickIcon, (_e, folders: IconLookup[]) => pickIcon(win, folders));
+  ipcMain.handle(IPC.projectPickFolder, () => pickProjectFolder(win));
+  ipcMain.handle(IPC.cliPathGet, () => cliOnPath());
+  ipcMain.handle(IPC.cliPathSet, (_e, on: boolean) => setCliOnPath(!!on));
   ipcMain.handle(IPC.clipboardRead, () => clipboard.readText());
   ipcMain.on(IPC.clipboardWrite, (_e, text: string) => clipboard.writeText(text));
 }
@@ -195,6 +221,14 @@ if (!app.requestSingleInstanceLock()) {
     // On success the installer closes us and starts the new version; otherwise we start normally.
     const pending = takePendingUpdate();
     if (pending) await runInstaller(pending, splashColors());
+    cliOps = new CliOps({
+      ptys,
+      state: () => store.get(),
+      renderer: new RendererBridge(send),
+      showWindow,
+      version: app.getVersion(),
+    });
+    startCliServer(cliOps, ptys, () => store.get());
     registerIpc();
     createWindow();
     createTray();

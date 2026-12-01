@@ -31,6 +31,10 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - uses: actions/setup-go@v5 # the latm CLI (cli/)
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.mod
 
       - name: Tag matches package.json version
         run: |
@@ -39,6 +43,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: node scripts/build-cli.mjs --required
       - run: pnpm build
 
       - name: Create draft release with generated notes

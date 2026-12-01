@@ -1,0 +1,11 @@
+#!/bin/sh
+# `latm` (and `lanterm`) in WSL: runs the Windows latm.exe next to this file through WSL interop.
+# Also found in a `wsl` started from a PowerShell/cmd pane (WSL appends the Windows PATH).
+# The Linux folder, distro and this script's own path (for `latm setup-mcp`) travel to latm.exe via
+# WSLENV; LANTERM_PIPE / LANTERM_TOKEN already do (Lanterm lists them in WSLENV for every pane).
+LATM_CWD="$PWD"
+LATM_DISTRO="${WSL_DISTRO_NAME:-}"
+LATM_SELF="$(cd "$(dirname "$0")" && pwd)/latm"
+WSLENV="${WSLENV:+$WSLENV:}LATM_CWD:LATM_DISTRO:LATM_SELF"
+export LATM_CWD LATM_DISTRO LATM_SELF WSLENV
+exec "$(dirname "$0")/latm.exe" "$@"

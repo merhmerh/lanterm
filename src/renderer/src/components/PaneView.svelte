@@ -1,7 +1,7 @@
 <script lang="ts">
   import { shellLabel, type Pane, type Project, type ShellKind } from '@shared/types';
   import { displayCwd } from '@shared/cwd';
-  import { requestClosePane, restartPane, setActivePane, split, store } from '../lib/store.svelte';
+  import { requestClosePane, restartPane, setActivePane, setPaneName, split, store } from '../lib/store.svelte';
   import * as terminals from '../lib/terminals';
   import Icon from './Icon.svelte';
   import { clipped, tip } from '../lib/tooltip';
@@ -72,10 +72,34 @@
     split(project, pane, dir, shell);
   }
 
-  function openMenu(e: MouseEvent) {
+  const clip = (s: string) => (s.length > 32 ? s.slice(0, 31) + '…' : s);
+
+  // Pane name ("dev server"): edited in place in the header; empty removes it.
+  const renaming = $derived(store.renamingPaneId === pane.id);
+  let nameValue = $state('');
+  function startRename() {
+    nameValue = pane.name ?? '';
+    store.renamingPaneId = pane.id;
+  }
+  function endRename(save: boolean) {
+    if (store.renamingPaneId !== pane.id) return;
+    if (save) setPaneName(pane.id, nameValue);
+    store.renamingPaneId = null;
+    terminals.focus(pane.id);
+  }
+  const focusSelect = (el: HTMLInputElement) => {
+    el.focus();
+    el.select();
+  };
+
+  async function openMenu(e: MouseEvent) {
+    const anchor = e.currentTarget as Element;
+    const keyboard = e.detail === 0;
+    // The command the pane is running (or ran last): "Restart" stops it with Ctrl+C and runs it again.
+    const command = exitCode === undefined ? await window.lanterm.pty.command(pane.id) : null;
     menu = {
-      anchor: e.currentTarget as Element,
-      keyboard: e.detail === 0,
+      anchor,
+      keyboard,
       items: [
         { header: canRight ? 'Split right with…' : 'Split right — pane too narrow' },
         ...shellItems('row'),
@@ -83,7 +107,10 @@
         { header: canDown ? 'Split down with…' : 'Split down — pane too short' },
         ...shellItems('column'),
         { separator: true },
+        // After the menu has closed and handed focus back, or the input would lose it at once.
+        { label: pane.name ? 'Rename…' : 'Name this pane…', action: () => requestAnimationFrame(startRename) },
         { label: 'Find…', action: () => (store.searchPaneId = pane.id) },
+        ...(command ? [{ label: `Restart “${clip(command)}”`, hint: 'stops and reruns', action: () => window.lanterm.pty.rerun(pane.id) }] : []),
         { label: 'Restart shell', action: () => restartPane(pane.id) },
         { label: 'Clear', action: () => terminals.get(pane.id)?.term.clear() },
         { separator: true },
@@ -99,6 +126,23 @@
       <span class="project-name no-drag" {@attach tip(project.name, clipped)} style:--pc={project.color ?? null}>{project.name}</span>
       <span class="crumb" aria-hidden="true">›</span>
     {/if}
+    {#if renaming}
+      <input
+        class="name-edit no-drag"
+        aria-label="Pane name"
+        placeholder="Name, e.g. dev server"
+        maxlength="60"
+        bind:value={nameValue}
+        {@attach focusSelect}
+        onblur={() => endRename(true)}
+        onkeydown={(e) => {
+          if (e.key === 'Enter') endRename(true);
+          else if (e.key === 'Escape') endRename(false);
+        }}
+      />
+    {:else if pane.name}
+      <span class="pane-name no-drag" {@attach tip(pane.name, clipped)} ondblclick={startRename} role="presentation">{pane.name}</span>
+    {/if}
     <span class="shell no-drag" class:wsl={pane.shell.type === 'wsl'} {@attach tip(shellLabel(pane.shell), (el) => clipped(el) || !el.querySelector<HTMLElement>('.long')?.offsetParent)}
       ><span class="long">{shellLabel(pane.shell)}</span><span class="short">{shellShort(pane.shell)}</span></span
     >
@@ -113,6 +157,9 @@
     <TerminalHost paneId={pane.id} {visible} onfocus={activate} />
     {#if store.searchPaneId === pane.id}
       <SearchBar paneId={pane.id} onclose={() => (store.searchPaneId = null)} />
+    {/if}
+    {#if store.paneNotice[pane.id]}
+      <div class="notice" role="status">{store.paneNotice[pane.id]}</div>
     {/if}
     {#if exitCode !== undefined}
       <div class="exited">
@@ -165,7 +212,7 @@
     box-shadow: inset 0 -2px 0 var(--accent);
   }
   .shell {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -210,6 +257,33 @@
   .crumb {
     flex: none;
     color: var(--muted);
+  }
+  /* The pane's own name ("dev server"): leads the header, the shell label follows it. */
+  .pane-name {
+    /* The user's own label wins over the shell label and folder when space is short. */
+    flex: 0 0 auto;
+    max-width: 50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--hover-bg);
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .name-edit {
+    flex: 0 1 180px;
+    min-width: 60px;
+    height: 22px;
+    box-sizing: border-box;
+    padding: 0 6px;
+    font: inherit;
+    color: var(--fg);
+    background: var(--input-bg);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    outline: none;
   }
   .shell .short {
     display: none;
@@ -297,6 +371,21 @@
     position: relative;
     flex: 1;
     min-height: 0;
+  }
+  /* A few seconds' answer to something run in the pane (e.g. `latm set-icon`). */
+  .notice {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    z-index: 4;
+    max-width: calc(100% - 24px);
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--header-bg);
+    border: 1px solid var(--border-strong);
+    color: var(--fg);
+    font-size: 12px;
+    pointer-events: none;
   }
   .exited {
     position: absolute;

@@ -8,3 +8,5 @@ release/
 *.tsbuildinfo
 .tmp/
 e2e-out/
+# Built by scripts/build-cli.mjs from cli/ (Go)
+resources/shell-integration/bin/*.exe
