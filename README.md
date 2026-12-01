@@ -28,3 +28,7 @@ Run `myterm Setup <version>.exe` from `release/` (build it with `pnpm dist`, see
 
 See [AGENTS.md](AGENTS.md) for commands and [docs/](docs/) for the spec, architecture and
 decisions. Build and run from Windows PowerShell (node-pty must be the Windows binary).
+
+## Credits
+
+Icons: [Solar](https://solar-icons.dev) by 480 Design, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

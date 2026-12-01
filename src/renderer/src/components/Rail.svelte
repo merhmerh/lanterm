@@ -71,7 +71,7 @@
 
 <nav class="rail" aria-label="Projects">
   <div class="top drag">
-    <button class="icon" title="Expand sidebar" aria-label="Expand sidebar" onclick={expand}><Icon name="sidebar" /></button>
+    <button class="icon" title="Expand sidebar" aria-label="Expand sidebar" onclick={expand}><Icon name="sidebarOpen" /></button>
   </div>
 
   {#if scratch}
@@ -81,7 +81,7 @@
       class:on={store.awake[scratch.id] && !!scratch.root}
       title="Quick shell"
       aria-label="Quick shell"
-      onclick={() => showProject(scratch.id)}><Icon name="terminal" size={16} /></button
+      onclick={() => showProject(scratch.id)}><Icon name="terminal" size={18} /></button
     >
   {/if}
   <div class="sep"></div>

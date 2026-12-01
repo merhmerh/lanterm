@@ -17,6 +17,7 @@
     "node-pty": "^1.1.0"
   },
   "devDependencies": {
+    "@iconify-json/solar": "^1.2.18",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^24.0.0",

@@ -28,7 +28,6 @@ const state: AppState = {
 };
 const shells: ShellOption[] = [
   { label: 'PowerShell 7', shell: ps },
-  { label: 'Windows PowerShell', shell: { type: 'powershell', exe: 'powershell' } },
   { label: 'Command Prompt', shell: { type: 'cmd' } },
   { label: 'WSL: Ubuntu', shell: wsl },
 ];

@@ -28,12 +28,15 @@ function listWslDistros(): Promise<string[]> {
 
 let cached: Promise<ShellOption[]> | null = null;
 
-/** Installed shells: PowerShell 7 (if present), Windows PowerShell, cmd, WSL distros. Cached. */
+/**
+ * Shells offered in the UI: PowerShell 7 (or Windows PowerShell 5.1 only when 7 isn't installed),
+ * cmd, WSL distros. Cached. Existing panes on Windows PowerShell keep working either way.
+ */
 export function listShells(): Promise<ShellOption[]> {
   cached ??= listWslDistros().then((distros) => {
     const out: ShellOption[] = [];
     if (pwshPath()) out.push({ label: 'PowerShell', shell: { type: 'powershell', exe: 'pwsh' } });
-    out.push({ label: 'Windows PowerShell', shell: { type: 'powershell', exe: 'powershell' } });
+    else out.push({ label: 'Windows PowerShell', shell: { type: 'powershell', exe: 'powershell' } });
     out.push({ label: 'Command Prompt', shell: { type: 'cmd' } });
     for (const d of distros) out.push({ label: d, shell: { type: 'wsl', distro: d } });
     return out;
