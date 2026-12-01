@@ -6,6 +6,12 @@
   import { allPanes } from '../lib/tree';
   import { monospaceFonts } from '../lib/fonts';
   import Icon from './Icon.svelte';
+  import NumberInput from './NumberInput.svelte';
+  import Select from './Select.svelte';
+  import Switch from './Switch.svelte';
+  import ColorField from './ColorField.svelte';
+  import { THEME_DEFAULTS, themeVars, type ThemeKey } from '@shared/theme';
+  import { tip } from '../lib/tooltip';
 
   // Installed monospace fonts by plain name; the CSS font stack is built here.
   const stackFor = (name: string) => `'${name.replace(/'/g, '')}', Consolas, 'Courier New', monospace`;
@@ -17,29 +23,42 @@
   let fonts = $state<string[] | null>(null);
   void monospaceFonts().then((f) => (fonts = f));
   // Always offer the current font, even if it isn't detected (e.g. uninstalled since).
-  const options = $derived(fonts === null ? [current] : fonts.includes(current) ? fonts : [current, ...fonts]);
+  const fontItems = $derived(
+    (fonts === null ? [current] : fonts.includes(current) ? fonts : [current, ...fonts]).map((f) => ({ value: f, label: f })),
+  );
   const defaultShellIndex = $derived(store.shells.findIndex((o) => sameShell(o.shell, s.defaultShell)));
+  const shellItems = $derived([
+    ...(defaultShellIndex < 0 ? [{ value: '-1', label: shellLabel(s.defaultShell) }] : []),
+    ...store.shells.map((o, i) => ({ value: String(i), label: o.label })),
+  ]);
   let page: HTMLElement;
+
+  const colorRows: { key: ThemeKey; label: string; presets?: string[] }[] = [
+    { key: 'accent', label: 'Accent', presets: ['#0e7ad3', '#3b82f6', '#8b5cf6', '#d946ef', '#e5484d', '#f97316', '#e5a50a', '#30a46c', '#12a594', '#6b7280'] },
+    { key: 'background', label: 'Background', presets: ['#1e1e1e', '#121212', '#0d1117', '#1a1b26', '#282a36', '#272822', '#002b36', '#ffffff'] },
+    { key: 'sidebar', label: 'Sidebar', presets: ['#181818', '#0f0f0f', '#010409', '#16161e', '#21222c', '#1e1f1c', '#00212b', '#f3f3f3'] },
+    { key: 'text', label: 'Text', presets: ['#cccccc', '#e6e6e6', '#ffffff', '#c9d1d9', '#a9b1d6', '#f8f8f2', '#839496', '#1f1f1f'] },
+  ];
+  const customized = $derived(Object.keys(s.colors).length > 0);
+  /** The color in use: an unset sidebar follows a custom background (a shade darker). */
+  const colorOf = (k: ThemeKey) =>
+    s.colors[k] ?? (k === 'sidebar' ? themeVars(s.colors)['--sidebar-bg'] : undefined) ?? THEME_DEFAULTS[k];
 
   function close() {
     store.settingsOpen = false;
   }
 
-  function setSize(n: number) {
-    s.fontSize = Math.max(8, Math.min(32, Math.round(n)));
-  }
-
   async function quit() {
     const ids = ui().projects.filter((p) => store.awake[p.id]).flatMap((p) => allPanes(p.root).map((x) => x.id));
-    if (ids.length && (await window.myterm.pty.busy(ids))) {
+    if (ids.length && (await window.lanterm.pty.busy(ids))) {
       askConfirm({
-        title: 'Quit myterm?',
+        title: 'Quit Lanterm?',
         message: 'Commands are still running in some terminals. Quitting will stop them. Your layout is saved either way.',
         confirmLabel: 'Quit',
         danger: true,
-        onconfirm: () => window.myterm.app.quit(),
+        onconfirm: () => window.lanterm.app.quit(),
       });
-    } else window.myterm.app.quit();
+    } else window.lanterm.app.quit();
   }
 
   onMount(() => {
@@ -48,14 +67,18 @@
   });
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && !store.confirm && close()} />
+<!-- An Escape inside a popup (an open dropdown) closes that popup, not the page. -->
+<svelte:window
+  onkeydown={(e) =>
+    e.key === 'Escape' && !store.confirm && !(e.target as Element | null)?.closest?.('[popover]') && close()}
+/>
 
 <section class="settings" aria-label="Settings" bind:this={page}>
   <header class="drag">
     <Icon name="gear" />
     <h1>Settings</h1>
     <span class="spacer"></span>
-    <button class="icon" title="Close settings" aria-label="Close settings" onclick={close}><Icon name="close" /></button>
+    <button class="icon" {@attach tip('Close settings')} aria-label="Close settings" onclick={close}><Icon name="close" /></button>
   </header>
 
   <div class="scroll">
@@ -64,17 +87,15 @@
       <div class="card">
         <div class="row">
           <label for="font-select">Font</label>
-          <select id="font-select" value={current} onchange={(e) => (s.fontFamily = stackFor(e.currentTarget.value))}>
-            {#each options as f (f)}<option value={f}>{f}</option>{/each}
-          </select>
+          <div class="control">
+            <Select id="font-select" label="Font" items={fontItems} value={current} onchange={(f) => (s.fontFamily = stackFor(f))}>
+              {#snippet row(item)}<span style:font-family={stackFor(item.value)}>{item.label}</span>{/snippet}
+            </Select>
+          </div>
         </div>
         <div class="row">
-          <span class="label" id="size-label">Font size</span>
-          <div class="stepper" role="group" aria-labelledby="size-label">
-            <button class="text" aria-label="Smaller" onclick={() => setSize(s.fontSize - 1)}>−</button>
-            <input type="number" min="8" max="32" aria-label="Font size" value={s.fontSize} onchange={(e) => setSize(Number(e.currentTarget.value))} />
-            <button class="text" aria-label="Bigger" onclick={() => setSize(s.fontSize + 1)}>+</button>
-          </div>
+          <label for="font-size">Font size</label>
+          <NumberInput id="font-size" label="Font size" unit="px" min={8} max={32} value={s.fontSize} onchange={(n) => (s.fontSize = n)} />
         </div>
         <div class="preview" style:font-family={s.fontFamily} style:font-size="{s.fontSize}px">
           <span class="ps">PS C:\projects&gt;</span> git status<br />
@@ -82,30 +103,51 @@
         </div>
       </div>
 
+      <h2 class="with-action">
+        <span>Colors</span>
+        {#if customized}<button class="link" onclick={() => (s.colors = {})}>Reset all</button>{/if}
+      </h2>
+      <div class="card">
+        {#each colorRows as r (r.key)}
+          <div class="row">
+            <label for="color-{r.key}">{r.label}</label>
+            <div class="color-control">
+              {#if s.colors[r.key]}
+                <button class="icon" {@attach tip('Reset to default')} aria-label="Reset {r.label.toLowerCase()} color" onclick={() => delete s.colors[r.key]}
+                  ><Icon name="restart" size={16} /></button
+                >
+              {/if}
+              <ColorField id="color-{r.key}" label="{r.label} color" value={colorOf(r.key)} presets={r.presets} onchange={(v) => (s.colors[r.key] = v)} />
+            </div>
+          </div>
+        {/each}
+      </div>
+
       <h2>Terminals</h2>
       <div class="card">
         <div class="row">
           <label for="shell-select">Shell for new projects</label>
-          <select
-            id="shell-select"
-            value={defaultShellIndex}
-            onchange={(e) => {
-              const o = store.shells[Number(e.currentTarget.value)];
-              if (o) s.defaultShell = $state.snapshot(o.shell);
-            }}
-          >
-            {#if defaultShellIndex < 0}<option value={-1}>{shellLabel(s.defaultShell)}</option>{/if}
-            {#each store.shells as o, i (i)}<option value={i}>{o.label}</option>{/each}
-          </select>
+          <div class="control">
+            <Select
+              id="shell-select"
+              label="Shell for new projects"
+              items={shellItems}
+              value={String(defaultShellIndex)}
+              onchange={(v) => {
+                const o = store.shells[Number(v)];
+                if (o) s.defaultShell = $state.snapshot(o.shell);
+              }}
+            />
+          </div>
         </div>
       </div>
 
       <h2>Startup</h2>
       <div class="card">
-        <label class="row check">
-          <span>Start with Windows</span>
-          <input type="checkbox" class="switch" bind:checked={s.startWithWindows} />
-        </label>
+        <div class="row">
+          <label for="start-with-windows">Start with Windows</label>
+          <Switch id="start-with-windows" label="Start with Windows" checked={s.startWithWindows} onchange={(v) => (s.startWithWindows = v)} />
+        </div>
       </div>
 
       <div class="footer">
@@ -191,39 +233,38 @@
   .row + .row {
     border-top: 1px solid var(--border);
   }
-  .check {
+  .row label {
+    cursor: default;
+  }
+  .with-action {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .with-action .link {
+    all: unset;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--accent);
     cursor: pointer;
   }
-  select,
-  input[type='number'] {
-    padding: 5px 8px;
-    font: inherit;
-    color: var(--fg);
-    background: var(--input-bg);
-    border: 1px solid var(--border-strong);
-    border-radius: 5px;
-    outline: none;
+  .with-action .link:hover {
+    text-decoration: underline;
   }
-  select {
+  .with-action .link:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .color-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .control {
     width: 260px;
     max-width: 55%;
-  }
-  select:focus,
-  input:focus-visible {
-    border-color: var(--accent);
-  }
-  .stepper {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-  }
-  .stepper input {
-    width: 56px;
-    text-align: center;
-  }
-  .stepper .text {
-    width: 14px;
-    justify-content: center;
   }
   .preview {
     border-top: 1px solid var(--border);
@@ -238,43 +279,6 @@
   }
   .ps {
     color: #6fbf73;
-  }
-  /* Toggle switch. */
-  .switch {
-    appearance: none;
-    position: relative;
-    flex: none;
-    width: 36px;
-    height: 20px;
-    margin: 0;
-    border-radius: 10px;
-    background: var(--input-bg);
-    border: 1px solid var(--border-strong);
-    cursor: pointer;
-    transition: background 0.12s;
-  }
-  .switch::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: transform 0.12s;
-  }
-  .switch:checked {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  .switch:checked::after {
-    background: #fff;
-    transform: translateX(16px);
-  }
-  .switch:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
   }
   .footer {
     margin-top: 24px;

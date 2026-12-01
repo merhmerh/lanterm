@@ -1,4 +1,4 @@
-// Copies the Lucide icons myterm uses (https://lucide.dev, ISC license) from @iconify-json/lucide
+// Copies the Lucide icons Lanterm uses (https://lucide.dev, ISC license) from @iconify-json/lucide
 // into src/renderer/src/components/icons.ts, so only these few SVGs ship.
 // Usage: node scripts/gen-icons.mjs   (re-run after changing MAP)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +18,8 @@ const MAP = {
   terminal: 'square-terminal',
   sidebar: 'panel-left-close',
   sidebarOpen: 'panel-left-open',
+  check: 'check',
+  minus: 'minus',
 };
 
 // Pixel-hinted 16px redraws of the Lucide icons whose straight lines blur when Lucide's 24px grid is
@@ -32,6 +34,7 @@ const HINTED16 = {
   splitDown: `<g ${G}>${BOX}<path d="M2.5 7.5h11"/></g>`, // rows-2
   terminal: `<g ${G}>${BOX}<path d="M5.5 5.5l2 2-2 2M8.5 10.5h2"/></g>`, // square-terminal
   plus: `<path ${G} d="M3.5 8.5h10M8.5 3.5v10"/>`, // plus
+  minus: `<path ${G} d="M3.5 8.5h10"/>`, // minus
 };
 
 const set = JSON.parse(readFileSync(new URL('../node_modules/@iconify-json/lucide/icons.json', import.meta.url), 'utf8'));

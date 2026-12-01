@@ -8,6 +8,7 @@ import { SerializeAddon } from '@xterm/addon-serialize';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import type { Settings } from '@shared/types';
+import { THEME_DEFAULTS, type ThemeColors } from '@shared/theme';
 import { clipboardKeyHandler, copySelection, paste } from './clipboard';
 import { paneById, store } from './store.svelte';
 
@@ -50,8 +51,8 @@ const entries = new Map<string, Entry>();
 /** Last screen of a pane that was put to sleep, shown again on wake. */
 const snapshots = new Map<string, string>();
 
-window.myterm.pty.onData((paneId, chunk) => entries.get(paneId)?.term.write(chunk));
-window.myterm.pty.onExit((paneId, code) => {
+window.lanterm.pty.onData((paneId, chunk) => entries.get(paneId)?.term.write(chunk));
+window.lanterm.pty.onExit((paneId, code) => {
   const e = entries.get(paneId);
   if (!e) return;
   e.spawned = false;
@@ -62,6 +63,11 @@ function currentSettings(): Settings | undefined {
   return store.ui?.settings;
 }
 
+/** The terminal palette with the user's background and text colors. */
+function themeFor(c: ThemeColors | undefined): ITheme {
+  return { ...theme, background: c?.background ?? THEME_DEFAULTS.background, foreground: c?.text ?? THEME_DEFAULTS.text };
+}
+
 function create(paneId: string): Entry {
   const s = currentSettings();
   const term = new Terminal({
@@ -70,7 +76,7 @@ function create(paneId: string): Entry {
     cursorBlink: true,
     allowProposedApi: true,
     scrollback: 10000,
-    theme,
+    theme: themeFor(s?.colors),
   });
   const fit = new FitAddon();
   const search = new SearchAddon();
@@ -94,8 +100,8 @@ function create(paneId: string): Entry {
     }
     return clip(e);
   });
-  term.onData((data) => window.myterm.pty.write(paneId, data));
-  term.onResize(({ cols, rows }) => window.myterm.pty.resize(paneId, cols, rows));
+  term.onData((data) => window.lanterm.pty.write(paneId, data));
+  term.onResize(({ cols, rows }) => window.lanterm.pty.resize(paneId, cols, rows));
   // Right-click: copy if there is a selection, otherwise paste.
   el.addEventListener('contextmenu', (e) => {
     e.preventDefault();
@@ -144,7 +150,7 @@ export function fitAndSpawn(paneId: string): void {
     const pane = paneById(paneId);
     if (!pane) return;
     e.spawned = true;
-    void window.myterm.pty
+    void window.lanterm.pty
       .spawn(paneId, { shell: JSON.parse(JSON.stringify(pane.shell)), cwd: pane.cwd, cols: e.term.cols, rows: e.term.rows })
       .catch((err: unknown) => {
         e.spawned = false;
@@ -187,7 +193,7 @@ export function get(paneId: string): Entry | undefined {
 export function restart(paneId: string): void {
   const e = entries.get(paneId);
   if (!e) return;
-  window.myterm.pty.kill(paneId);
+  window.lanterm.pty.kill(paneId);
   e.spawned = false;
   e.term.reset();
   fitAndSpawn(paneId);
@@ -196,7 +202,7 @@ export function restart(paneId: string): void {
 
 export function dispose(paneId: string, opts: { kill: boolean; snapshot?: boolean }): void {
   const e = entries.get(paneId);
-  if (opts.kill) window.myterm.pty.kill(paneId);
+  if (opts.kill) window.lanterm.pty.kill(paneId);
   if (!e) return;
   if (opts.snapshot && e.opened) {
     try {
@@ -213,7 +219,10 @@ export function dispose(paneId: string, opts: { kill: boolean; snapshot?: boolea
 }
 
 export function applySettings(s: Settings): void {
+  const t = themeFor(s.colors);
   for (const e of entries.values()) {
+    const cur = e.term.options.theme;
+    if (cur?.background !== t.background || cur?.foreground !== t.foreground) e.term.options.theme = t;
     if (e.term.options.fontFamily !== s.fontFamily) e.term.options.fontFamily = s.fontFamily;
     if (e.term.options.fontSize !== s.fontSize) e.term.options.fontSize = s.fontSize;
     if (e.el.clientWidth > 0) {

@@ -2,10 +2,12 @@
   import { onMount } from 'svelte';
   import { closeConfirm, init, openFirstPane, requestDeleteProject, store } from './lib/store.svelte';
   import { sameShell } from '@shared/types';
+  import { themeVars } from '@shared/theme';
   import ConfirmDialog from './components/ConfirmDialog.svelte';
   import * as terminals from './lib/terminals';
   import Settings from './components/Settings.svelte';
   import Sidebar from './components/Sidebar.svelte';
+  import Tooltips from './components/Tooltips.svelte';
   import SplitView from './components/SplitView.svelte';
 
   let loaded = $state(false);
@@ -30,7 +32,7 @@
 
   // Persist on every change (main debounces and writes atomically).
   $effect(() => {
-    if (store.ui) window.myterm.state.save($state.snapshot(store.ui));
+    if (store.ui) window.lanterm.state.save($state.snapshot(store.ui));
   });
 
   // Apply font settings live.
@@ -39,10 +41,22 @@
     if (s) terminals.applySettings({ ...s, defaultShell: s.defaultShell });
   });
 
+  // User colors: set the overridden CSS variables on :root, drop the rest (back to app.css).
+  let themed: string[] = [];
+  $effect(() => {
+    const c = store.ui?.settings.colors;
+    if (!c) return;
+    const vars = themeVars(c);
+    const root = document.documentElement.style;
+    for (const k of themed) if (!(k in vars)) root.removeProperty(k);
+    for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
+    themed = Object.keys(vars);
+  });
+
   // Window / taskbar title shows the visible project.
   $effect(() => {
     const p = store.ui?.projects.find((x) => x.id === store.ui?.visibleProjectId);
-    document.title = p ? `${p.name} — myterm` : 'myterm';
+    document.title = p ? `${p.name} — Lanterm` : 'Lanterm';
   });
 
   // Focus the active pane of the visible project when switching projects.
@@ -57,6 +71,7 @@
   });
 </script>
 
+<Tooltips />
 {#if loaded && store.ui}
   <div class="app">
     <Sidebar />
@@ -109,17 +124,16 @@
   {/if}
   {#if store.confirm}
     {@const c = store.confirm}
-    <ConfirmDialog
-      title={c.title}
-      message={c.message}
-      confirmLabel={c.confirmLabel}
-      danger={c.danger}
-      onconfirm={() => {
-        c.onconfirm();
-        closeConfirm();
-      }}
-      oncancel={closeConfirm}
-    />
+    {#key c}
+      <ConfirmDialog
+        title={c.title}
+        message={c.message}
+        confirmLabel={c.confirmLabel}
+        danger={c.danger}
+        onconfirm={c.onconfirm}
+        onclose={closeConfirm}
+      />
+    {/key}
   {/if}
 {/if}
 

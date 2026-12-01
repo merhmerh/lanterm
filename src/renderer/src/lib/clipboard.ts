@@ -10,7 +10,7 @@ export function copySelection(term: Terminal, clear = true): boolean {
     .map((l) => l.trimEnd())
     .join('\r\n');
   if (!text.trim()) return false;
-  window.myterm.clipboard.writeText(text);
+  window.lanterm.clipboard.writeText(text);
   if (clear) term.clearSelection();
   return true;
 }
@@ -20,10 +20,10 @@ export function copySelection(term: Terminal, clear = true): boolean {
  * own paste so it lands as one editable command instead of running line by line.
  */
 export async function paste(term: Terminal, paneId: string): Promise<void> {
-  const text = await window.myterm.clipboard.readText();
+  const text = await window.lanterm.clipboard.readText();
   if (!text) return;
-  if (/[\r\n]/.test(text) && (await window.myterm.pty.pasteMode(paneId)) === 'native') {
-    window.myterm.pty.pasteNative(paneId);
+  if (/[\r\n]/.test(text) && (await window.lanterm.pty.pasteMode(paneId)) === 'native') {
+    window.lanterm.pty.pasteNative(paneId);
   } else {
     term.paste(text);
   }

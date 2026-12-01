@@ -1,3 +1,7 @@
+/* ui-sdk adds the little CSS its behaviors need (hiding closed popups...) in this layer; declared first so
+   every style of ours wins over it. */
+@layer ui-sdk;
+
 :root {
   --bg: #1e1e1e;
   --fg: #cccccc;
@@ -7,7 +11,9 @@
   --header-bg: #252526;
   --sidebar-bg: #181818;
   --menu-bg: #252526;
+  --tooltip-bg: #2d2d30;
   --input-bg: #313131;
+  --border-hover: #5a5a5a;
   --hover-bg: #2a2d2e;
   --selected-bg: #37373d;
   --accent: #0e7ad3;
@@ -16,6 +22,11 @@
   --warn: #e0a050;
   --wsl: #e5a35a;
   --running: #3fb950;
+  --radius: 4px;
+  --radius-lg: 8px;
+  /* Height of form controls that sit side by side (selects, number fields). */
+  --control-h: 30px;
+  --shadow-popup: 0 8px 28px rgba(0, 0, 0, 0.5);
   /* Frameless window: height of the top row (= native window-controls overlay, see main/window.ts). */
   --titlebar-h: 34px;
   /* Width taken by the native min/max/close buttons at the top right (set from JS). */

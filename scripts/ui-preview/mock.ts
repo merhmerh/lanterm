@@ -1,9 +1,9 @@
 // Browser-only stand-in for the Electron preload API so the renderer UI can be previewed and
 // reviewed in a normal browser. Not part of the app build. ?n=<count> sets how many projects.
-import type { AppState, MytermApi, ShellOption } from '@shared/types';
+import type { AppState, LantermApi, ShellOption } from '@shared/types';
 
 const n = Number(new URLSearchParams(location.search).get('n') ?? 3);
-const names = ['My project', 'myterm', 'api-server', 'website', 'infra', 'notes', 'scratch-ml', 'dotfiles', 'blog', 'mobile-app', 'data-pipeline', 'experiments', 'docs', 'game', 'billing'];
+const names = ['My project', 'lanterm', 'api-server', 'website', 'infra', 'notes', 'scratch-ml', 'dotfiles', 'blog', 'mobile-app', 'data-pipeline', 'experiments', 'docs', 'game', 'billing'];
 let seq = 0;
 const leaf = (shell: AppState['settings']['defaultShell'], cwd: string) => {
   const id = `p${++seq}`;
@@ -34,7 +34,7 @@ const shells: ShellOption[] = [
 const dataCbs: ((id: string, d: string) => void)[] = [];
 const emit = (id: string, d: string) => dataCbs.forEach((cb) => cb(id, d));
 const prompt = '\x1b[32m❯\x1b[0m ';
-const api: MytermApi = {
+const api: LantermApi = {
   state: { get: async () => structuredClone(state), save: () => {} },
   shells: { list: async () => shells },
   pty: {
@@ -54,7 +54,7 @@ const api: MytermApi = {
   app: { quit: () => {} },
   clipboard: { readText: async () => '', writeText: () => {} },
 };
-(window as unknown as { myterm: MytermApi }).myterm = api;
+(window as unknown as { lanterm: LantermApi }).lanterm = api;
 
 // Stand-in for the native window-controls overlay of the frameless Electron window.
 document.documentElement.style.setProperty('--wco-right', '138px');

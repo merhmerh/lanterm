@@ -1,12 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- myterm tray / small mark: the prompt only (panes don't read at 16px). Source of tray.png. -->
+  <!-- Lanterm tray / small mark: the lantern with a lit prompt, pixel-aligned for 16/32px. Source of tray.png. -->
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2b303b"/>
-      <stop offset="1" stop-color="#15171c"/>
+      <stop offset="0" stop-color="#262a35"/>
+      <stop offset="1" stop-color="#121419"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd27a"/>
+      <stop offset="1" stop-color="#f59a32"/>
     </linearGradient>
   </defs>
   <rect x="1" y="1" width="30" height="30" rx="7" fill="url(#tile)"/>
-  <path d="M8.5 10.5 L14 16 L8.5 21.5" fill="none" stroke="#4fb3ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="16" y="19.5" width="8" height="3" rx="1" fill="#e9edf3"/>
+  <!-- ring + cap -->
+  <path d="M14 7 A2 2 0 0 1 18 7" fill="none" stroke="#8a93a6" stroke-width="2"/>
+  <path d="M12 7 H20 L23 10 H9 Z" fill="#8a93a6"/>
+  <!-- lit glass -->
+  <rect x="9" y="11" width="14" height="13" rx="2" fill="url(#glass)"/>
+  <path d="M12 14.5 L15 17.5 L12 20.5" fill="none" stroke="#3a1d06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="16" y="19" width="4" height="2" fill="#3a1d06"/>
+  <!-- base -->
+  <rect x="10" y="25" width="12" height="2" rx="1" fill="#8a93a6"/>
 </svg>

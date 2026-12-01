@@ -2,8 +2,8 @@ import type { AppState, PaneNode } from '@shared/types';
 import type { PtyManager } from './ptyManager';
 
 // Overridable for automated tests only.
-const CHECK_INTERVAL_MS = Number(process.env['MYTERM_IDLE_CHECK_MS']) || 60_000;
-const IDLE_MS = Number(process.env['MYTERM_IDLE_MS']) || 10 * 60_000;
+const CHECK_INTERVAL_MS = Number(process.env['LANTERM_IDLE_CHECK_MS']) || 60_000;
+const IDLE_MS = Number(process.env['LANTERM_IDLE_MS']) || 10 * 60_000;
 
 function paneIds(node: PaneNode | null, out: string[] = []): string[] {
   if (!node) return out;

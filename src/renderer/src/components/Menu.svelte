@@ -19,217 +19,255 @@
     swatches?: MenuSwatch[];
     action?: () => void;
   }
+
+  /** Where a menu opens: beside an element (a "…" button) or at a point (a right-click). */
+  export type MenuAnchor = Element | { x: number; y: number };
 </script>
 
 <script lang="ts">
+  // A popup menu built on ui-sdk's Menu: keyboard, typeahead, focus return and dismissal come from it.
+  // Mounted open; it reports closing through onclose and the owner unmounts it.
   import { onMount } from 'svelte';
+  import {
+    createMenuController,
+    Menu,
+    MenuContent,
+    MenuGroup,
+    MenuGroupLabel,
+    MenuItem as Item,
+    MenuRadioGroup,
+    MenuRadioItem,
+    MenuSeparator,
+  } from '@ui-sdk/svelte/menu';
 
-  let {
-    items,
-    x,
-    y,
-    anchor,
-    onclose,
-  }: {
+  interface Props {
     items: MenuItem[];
-    x: number;
-    y: number;
-    /** Rect of the button that opened the menu; the menu flips above it when there's no room below. */
-    anchor?: DOMRect;
+    anchor: MenuAnchor;
+    side?: 'top' | 'bottom' | 'left' | 'right';
+    align?: 'start' | 'center' | 'end';
+    /** Opened from the keyboard: focus the first item. A pointer open focuses the menu itself. */
+    keyboard?: boolean;
     onclose: () => void;
-  } = $props();
-  let el: HTMLDivElement;
-  let pos = $state({ left: -9999, top: -9999 });
-
-  function titlebarH(): number {
-    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--titlebar-h')) || 0;
   }
 
-  function focusables(): HTMLElement[] {
-    return [...el.querySelectorAll<HTMLElement>('[data-menu-focus]:not(:disabled)')];
-  }
+  let { items, anchor, side = 'bottom', align = 'start', keyboard = false, onclose }: Props = $props();
 
-  function moveFocus(delta: number) {
-    const list = focusables();
-    if (!list.length) return;
-    const i = list.indexOf(document.activeElement as HTMLElement);
-    const next = i < 0 ? (delta > 0 ? 0 : list.length - 1) : (i + delta + list.length) % list.length;
-    list[next]!.focus();
-  }
+  const menu = createMenuController();
 
-  onMount(() => {
-    // Keep the menu inside the window; open upward from the anchor if it doesn't fit below.
-    const r = el.getBoundingClientRect();
-    let top = y;
-    if (top + r.height > window.innerHeight - 4 && anchor) top = anchor.top - r.height - 2;
-    pos = {
-      left: Math.max(4, Math.min(x, window.innerWidth - r.width - 4)),
-      // Never under the top row (title bar / window buttons).
-      top: Math.max(titlebarH() + 4, Math.min(top, window.innerHeight - r.height - 4)),
-    };
-    const restore = document.activeElement as HTMLElement | null;
-    focusables()[0]?.focus({ preventScroll: true });
-    const onDown = (e: MouseEvent) => {
-      if (!el.contains(e.target as Node)) onclose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onclose();
-        restore?.focus?.();
-      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        moveFocus(e.key === 'ArrowDown' ? 1 : -1);
-      } else if (e.key === 'Tab') {
-        e.preventDefault();
-        moveFocus(e.shiftKey ? -1 : 1);
+  // A run of items before a header belongs to no group; a header starts a group up to the next separator.
+  // Items run through the menu's onAction by their index in `items`.
+  type Entry = { item: MenuItem; value: string };
+  type Block = { header?: string; items: Entry[] } | { separator: true };
+  const blocks = $derived.by(() => {
+    const out: Block[] = [];
+    let cur: { header?: string; items: Entry[] } | null = null;
+    for (const [i, item] of items.entries()) {
+      if (item.separator) {
+        out.push({ separator: true });
+        cur = null;
+      } else if (item.header) {
+        cur = { header: item.header, items: [] };
+        out.push(cur);
+      } else {
+        if (!cur) {
+          cur = { items: [] };
+          out.push(cur);
+        }
+        cur.items.push({ item, value: String(i) });
       }
-    };
-    window.addEventListener('mousedown', onDown, true);
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('blur', onclose);
-    window.addEventListener('resize', onclose);
-    return () => {
-      window.removeEventListener('mousedown', onDown, true);
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('blur', onclose);
-      window.removeEventListener('resize', onclose);
-    };
+    }
+    return out;
   });
 
-  function run(action: (() => void) | undefined) {
-    onclose();
-    action?.();
+  let content = $state<HTMLElement>();
+
+  onMount(() => {
+    // Replaced by another menu (unmount): that one owns the state now.
+    void menu.open({ anchor, focus: keyboard ? 'first' : 'popup' }).then((r) => r.reason !== 'unmount' && onclose());
+  });
+
+  // Opened from code, not from a trigger: put focus in it ourselves so arrow keys and typeahead work.
+  function focusIn() {
+    if (!content || content.contains(document.activeElement)) return;
+    const first = keyboard ? content.querySelector<HTMLElement>('[data-slot="menu-item"]:not([data-disabled])') : null;
+    (first ?? content).focus({ preventScroll: true });
   }
 </script>
 
-<div class="menu" role="menu" bind:this={el} style:left="{pos.left}px" style:top="{pos.top}px">
-  {#each items as item, i (i)}
-    {#if item.separator}
-      <div class="sep" role="separator"></div>
-    {:else if item.header}
-      <div class="header">{item.header}</div>
-    {:else if item.swatches}
-      <div class="swatches" role="group" aria-label={item.label ?? 'Color'}>
-        {#each item.swatches as s (s.name)}
-          <button
-            class="swatch"
-            class:none={!s.value}
-            class:selected={s.selected}
-            role="menuitemradio"
-            aria-checked={!!s.selected}
-            aria-label={s.name}
-            title={s.name}
-            data-menu-focus
-            style:--c={s.value ?? 'transparent'}
-            onclick={() => run(s.action)}
-          ></button>
-        {/each}
-      </div>
-    {:else}
-      <button
-        class="item"
-        role="menuitem"
-        class:danger={item.danger}
-        disabled={item.disabled}
-        data-menu-focus
-        onclick={() => run(item.action)}
-        ><span>{item.label}</span>{#if item.hint}<span class="hint">{item.hint}</span>{/if}</button
-      >
-    {/if}
-  {/each}
-</div>
+<Menu controller={menu} onAction={(value) => items[Number(value)]?.action?.()} onOpenChangeComplete={(open) => open && focusIn()}>
+  <MenuContent {side} {align} sideOffset={4} collisionPadding={6}>
+    {#snippet render({ props, children, state })}
+      <div {...props} class="menu" bind:this={content}>{@render children?.(state)}</div>
+    {/snippet}
+    {#each blocks as block, b (b)}
+      {#if 'separator' in block}
+        <MenuSeparator>
+          {#snippet render({ props })}<div {...props} class="sep"></div>{/snippet}
+        </MenuSeparator>
+      {:else}
+        <MenuGroup>
+          {#if block.header}
+            <MenuGroupLabel>
+              {#snippet render({ props })}<div {...props} class="header">{block.header}</div>{/snippet}
+            </MenuGroupLabel>
+          {/if}
+          {#each block.items as { item, value } (value)}
+            {#if item.swatches}
+              {const selected = item.swatches.find((s) => s.selected)?.name ?? null}
+              <MenuRadioGroup
+                value={selected}
+                name={value}
+                onValueChange={(name) => item.swatches?.find((s) => s.name === name)?.action()}
+              >
+                {#snippet render({ props })}
+                  <div {...props} class="swatches" aria-label={item.label ?? 'Color'}>
+                    {#each item.swatches ?? [] as s (s.name)}
+                      <MenuRadioItem value={s.name} label={s.name} closeOnSelect>
+                        {#snippet render({ props })}
+                          <span
+                            {...props}
+                            class="swatch"
+                            class:none={!s.value}
+                            aria-label={s.name}
+                            style:--c={s.value ?? 'transparent'}
+                          ></span>
+                        {/snippet}
+                      </MenuRadioItem>
+                    {/each}
+                  </div>
+                {/snippet}
+              </MenuRadioGroup>
+            {:else}
+              <Item {value} label={item.label} disabled={item.disabled} destructive={item.danger}>
+                {#snippet render({ props })}
+                  <div {...props} class="item">
+                    <span class="label">{item.label}</span>
+                    {#if item.hint}<span class="hint">{item.hint}</span>{/if}
+                  </div>
+                {/snippet}
+              </Item>
+            {/if}
+          {/each}
+        </MenuGroup>
+      {/if}
+    {/each}
+  </MenuContent>
+</Menu>
 
 <style>
   .menu {
-    position: fixed;
     -webkit-app-region: no-drag;
-    z-index: 100;
-    min-width: 190px;
-    max-height: calc(100vh - var(--titlebar-h) - 8px);
+    min-width: 200px;
+    max-height: min(560px, var(--available-height));
     overflow-y: auto;
+    box-sizing: border-box;
+    margin: 0;
     padding: 4px;
+    color: var(--fg);
     background: var(--menu-bg);
     border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-popup);
+    outline: none;
+    transform-origin: var(--transform-origin);
+
+    &[data-starting-style] {
+      opacity: 0;
+      scale: 0.97;
+    }
+
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius);
+      white-space: nowrap;
+      cursor: default;
+      outline: none;
+
+      &[data-highlighted] {
+        background: var(--accent-bg);
+        color: #fff;
+      }
+      &[data-disabled] {
+        color: color-mix(in srgb, var(--fg) 40%, transparent);
+        background: transparent;
+      }
+      &[data-disabled][data-highlighted] {
+        background: var(--hover-bg);
+      }
+      &[data-destructive] {
+        color: var(--danger);
+
+        &[data-highlighted] {
+          background: color-mix(in srgb, var(--danger) 22%, transparent);
+          color: #ffb4b4;
+        }
+      }
+
+      .hint {
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      &[data-highlighted] .hint {
+        color: color-mix(in srgb, #fff 70%, transparent);
+      }
+    }
+
+    .header {
+      padding: 6px 10px 3px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .sep {
+      height: 1px;
+      margin: 4px 2px;
+      background: var(--border-strong);
+      opacity: 0.6;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 8px;
+      padding: 4px 10px 6px;
+    }
+
+    .swatch {
+      box-sizing: border-box;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--c);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+      outline: none;
+
+      &.none {
+        border: 1px solid var(--muted);
+        background: linear-gradient(135deg, transparent 45%, var(--muted) 45%, var(--muted) 55%, transparent 55%);
+      }
+      &[data-highlighted] {
+        outline: 2px solid var(--fg);
+        outline-offset: 1px;
+      }
+      &[data-checked] {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+    }
   }
-  .item {
-    all: unset;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 6px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .item:hover:not(:disabled),
-  .item:focus-visible {
-    background: var(--accent-bg);
-    color: #fff;
-  }
-  .item:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .hint {
-    margin-left: auto;
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .danger {
-    color: var(--danger);
-  }
-  .danger:hover:not(:disabled),
-  .danger:focus-visible {
-    background: color-mix(in srgb, var(--danger) 22%, transparent);
-    color: #ffb4b4;
-  }
-  .header {
-    padding: 6px 10px 3px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  .sep {
-    height: 1px;
-    margin: 4px 2px;
-    background: var(--border-strong);
-    opacity: 0.6;
-  }
-  .swatches {
-    display: flex;
-    gap: 6px;
-    padding: 4px 10px 6px;
-  }
-  .swatch {
-    all: unset;
-    box-sizing: border-box;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--c);
-    cursor: pointer;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
-  }
-  .swatch.none {
-    border: 1px solid var(--muted);
-    background: linear-gradient(135deg, transparent 45%, var(--muted) 45%, var(--muted) 55%, transparent 55%);
-  }
-  .swatch:hover,
-  .swatch:focus-visible {
-    outline: 2px solid var(--fg);
-    outline-offset: 1px;
-  }
-  .swatch.selected {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
+
+  @media (prefers-reduced-motion: no-preference) {
+    .menu {
+      transition:
+        opacity 90ms ease-out,
+        scale 90ms ease-out;
+    }
   }
 </style>

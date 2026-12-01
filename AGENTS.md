@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Guidance for coding agents working on **myterm**.
+Guidance for coding agents working on **Lanterm**.
 
 ## What this is
 
-myterm is a Windows desktop terminal app built for one workflow: many projects, each with its own split-pane layout, mixing Windows shells (PowerShell, cmd) and WSL shells, that is **always restored exactly as left** — with zero config files and zero memorized shortcuts. Everything is done by clicking.
+Lanterm is a Windows desktop terminal app built for one workflow: many projects, each with its own split-pane layout, mixing Windows shells (PowerShell, cmd) and WSL shells, that is **always restored exactly as left** — with zero config files and zero memorized shortcuts. Everything is done by clicking.
 
 Read these before changing anything non-trivial:
 
@@ -19,7 +19,8 @@ Read these before changing anything non-trivial:
 - **Svelte 5 + Vite** for the renderer (plain Svelte, **not** SvelteKit)
 - **xterm.js** with the WebGL addon (+ fit, search, web-links, serialize addons)
 - **node-pty** using the bundled newer ConPTY (`useConptyDll`)
-- One JSON state file in `%APPDATA%\myterm\state.json`
+- **ui-sdk** (`@ui-sdk/svelte`, headless) for interactive controls: menus, dropdowns, number fields, switches, dialogs, tooltips
+- One JSON state file in `%APPDATA%\lanterm\state.json`
 
 ## Where it builds and runs
 
@@ -37,7 +38,7 @@ pnpm typecheck     # tsc (main/preload/shared) + svelte-check (renderer)
 pnpm dist          # build + NSIS installer -> release/ (no native rebuild: node-pty/koffi are prebuilt N-API)
 ```
 
-End-to-end check: `pnpm build`, then `node scripts/e2e-cdp.mjs <steps.mjs> <outDir>` launches the built app with a throwaway data dir (`MYTERM_DATA_DIR`) and drives it over CDP (`window.__myterm` exposes the store and a pane text reader). Set `MYTERM_EXE=release\\win-unpacked\\myterm.exe` to test the packaged app. See the header of that script.
+End-to-end check: `pnpm build`, then `node scripts/e2e-cdp.mjs <steps.mjs> <outDir>` launches the built app with a throwaway data dir (`LANTERM_DATA_DIR`) and drives it over CDP (`window.__lanterm` exposes the store and a pane text reader). Set `LANTERM_EXE=release\\win-unpacked\\Lanterm.exe` to test the packaged app. See the header of that script.
 
 Package manager is **pnpm** (`.npmrc` sets `node-linker=hoisted` so electron-builder can package native deps; `package.json` `pnpm.onlyBuiltDependencies` allows the node-pty/koffi/electron install scripts). Add new native deps to that list.
 
@@ -45,7 +46,7 @@ Gotcha: the packaged app's main process shows a modal error dialog (looks like a
 
 From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\myterm; pnpm typecheck"`.
 
-Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.myterm`), `src/renderer` (Svelte app), `src/shared` (types + IPC channel names shared by all three). Built with electron-vite.
+Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.lanterm`), `src/renderer` (Svelte app), `src/shared` (types + IPC channel names shared by all three). Built with electron-vite.
 
 ## Non-negotiable product rules
 
@@ -70,6 +71,8 @@ Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.myt
 
 - Small, focused modules. No framework beyond Svelte in the renderer.
 - Prefer xterm.js official addons over custom code.
+- Interactive controls come from ui-sdk through our wrappers in `components/` (`Menu`, `Select`, `NumberInput`, `Switch`, `ConfirmDialog`) — use those, don't hand-roll `role="menu"`/`listbox`/`dialog` markup or use native `<select>`. Docs ship in `node_modules/@ui-sdk/svelte/docs/llms.txt` (read the index, then only the component pages you need). Import per-component entries (`@ui-sdk/svelte/select`), style parts through their `render` snippet with our tokens; don't import `@ui-sdk/core/web.css`.
+- Tooltips: `{@attach tip('…')}` from `lib/tooltip.ts`, not `title=`. It also names icon-only buttons. Only add one when it tells the user something they can't already see (an icon's meaning, a disabled reason, a shortcut); for text that may be cut off use `tip(text, clipped)`.
 - UI icons: Lucide (ISC). Add one by editing `MAP` in `scripts/gen-icons.mjs` and running `node scripts/gen-icons.mjs` — never import the whole icon set into the renderer.
 - App icon: our own drawing, `resources/icon.svg` + `resources/tray.svg` → PNGs via `node scripts/gen-icon.mjs` (Windows). No icon library.
 - Name things after the domain: `Project`, `PaneNode` (split | leaf), `Pane`, `ShellKind`.

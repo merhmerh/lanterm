@@ -4,6 +4,7 @@
   import { requestClosePane, restartPane, setActivePane, split, store } from '../lib/store.svelte';
   import * as terminals from '../lib/terminals';
   import Icon from './Icon.svelte';
+  import { clipped, tip } from '../lib/tooltip';
   import Menu, { type MenuItem } from './Menu.svelte';
   import SearchBar from './SearchBar.svelte';
   import TerminalHost from './TerminalHost.svelte';
@@ -35,7 +36,7 @@
     if (s.type === 'wsl') return s.distro.length > 6 ? s.distro.slice(0, 5) + '…' : s.distro;
     return s.exe === 'pwsh' ? 'PS' : 'PS 5';
   }
-  let menu = $state<{ x: number; y: number; anchor?: DOMRect; items: MenuItem[] } | null>(null);
+  let menu = $state<{ anchor: Element; keyboard: boolean; items: MenuItem[] } | null>(null);
 
   // Smallest pane a split may create (matches the drag minimum in SplitView).
   const MIN_W = 160;
@@ -72,11 +73,9 @@
   }
 
   function openMenu(e: MouseEvent) {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     menu = {
-      x: r.right - 200,
-      y: r.bottom + 2,
-      anchor: r,
+      anchor: e.currentTarget as Element,
+      keyboard: e.detail === 0,
       items: [
         { header: canRight ? 'Split right with…' : 'Split right — pane too narrow' },
         ...shellItems('row'),
@@ -94,22 +93,21 @@
   }
 </script>
 
-<div class="pane" bind:this={paneEl} class:active onmousedown={activate} role="presentation">
+<div class="pane" bind:this={paneEl} class:active class:framed={active && !onlyPane} onmousedown={activate} role="presentation">
   <div class="header" class:drag={titlebar} class:controls class:has-chip={showProjectName}>
     {#if showProjectName}
-      <span class="project-name no-drag" title="Project: {project.name}" style:--pc={project.color ?? null}>{project.name}</span>
+      <span class="project-name no-drag" {@attach tip(project.name, clipped)} style:--pc={project.color ?? null}>{project.name}</span>
       <span class="crumb" aria-hidden="true">›</span>
     {/if}
-    {#if active && !onlyPane}<span class="marker" title="Active pane"></span>{/if}
-    <span class="shell no-drag" class:wsl={pane.shell.type === 'wsl'} title={shellLabel(pane.shell)}
+    <span class="shell no-drag" class:wsl={pane.shell.type === 'wsl'} {@attach tip(shellLabel(pane.shell), (el) => clipped(el) || !el.querySelector<HTMLElement>('.long')?.offsetParent)}
       ><span class="long">{shellLabel(pane.shell)}</span><span class="short">{shellShort(pane.shell)}</span></span
     >
-    <span class="cwd no-drag" title={pane.cwd}><bdi>{displayCwd(pane.cwd)}</bdi></span>
+    <span class="cwd no-drag" {@attach tip(pane.cwd || '~', clipped)}><bdi>{displayCwd(pane.cwd)}</bdi></span>
     <span class="spacer"></span>
-    <button class="icon split-btn" title={canRight ? 'Split right (same shell)' : 'Too narrow to split right'} aria-disabled={!canRight} onclick={() => canRight && doSplit('row')}><Icon name="splitRight" /></button>
-    <button class="icon split-btn" title={canDown ? 'Split down (same shell)' : 'Too short to split down'} aria-disabled={!canDown} onclick={() => canDown && doSplit('column')}><Icon name="splitDown" /></button>
-    <button class="icon" class:open={!!menu} title="Split with another shell, find, restart…" onclick={openMenu}><Icon name="more" /></button>
-    <button class="icon close" title={onlyPane ? 'Close terminal' : 'Close pane'} onclick={() => requestClosePane(project, pane.id)}><Icon name="close" /></button>
+    <button class="icon split-btn" {@attach tip(canRight ? 'Split right' : 'Too narrow to split')} aria-disabled={!canRight} onclick={() => canRight && doSplit('row')}><Icon name="splitRight" /></button>
+    <button class="icon split-btn" {@attach tip(canDown ? 'Split down' : 'Too short to split')} aria-disabled={!canDown} onclick={() => canDown && doSplit('column')}><Icon name="splitDown" /></button>
+    <button class="icon" class:open={!!menu} {@attach tip('More')} onclick={openMenu}><Icon name="more" /></button>
+    <button class="icon close" {@attach tip(onlyPane ? 'Close terminal' : 'Close pane')} onclick={() => requestClosePane(project, pane.id)}><Icon name="close" /></button>
   </div>
   <div class="body">
     <TerminalHost paneId={pane.id} {visible} onfocus={activate} />
@@ -127,7 +125,9 @@
 </div>
 
 {#if menu}
-  <Menu {...menu} onclose={() => (menu = null)} />
+  {#key menu}
+  <Menu {...menu} align="end" onclose={() => (menu = null)} />
+  {/key}
 {/if}
 
 <style>
@@ -159,15 +159,10 @@
   .active .header {
     color: var(--fg);
   }
-  /* Active pane (only marked when there are several): accent dot before the shell name. */
-  .marker {
-    flex: none;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
-    margin-right: 1px;
+  /* Active pane (only marked when there are several): accent underline on its header. Drawn as an inset
+     shadow in place of the header's bottom line, so nothing moves when the focus changes. */
+  .framed .header {
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
   .shell {
     flex: 0 0 auto;
@@ -179,6 +174,10 @@
   }
   .header .icon {
     flex: none;
+  }
+  /* The header's 6px gap is for text; its buttons sit closer together (2px). */
+  .header .icon + .icon {
+    margin-left: -4px;
   }
   .header.controls {
     position: relative;

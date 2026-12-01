@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import * as terminals from '../lib/terminals';
   import Icon from './Icon.svelte';
+  import { tip } from '../lib/tooltip';
 
   let { paneId, onclose }: { paneId: string; onclose: () => void } = $props();
   let query = $state('');
@@ -37,9 +38,9 @@
       else if (e.key === 'Escape') close();
     }}
   />
-  <button class="icon" title="Previous match (Shift+Enter)" onclick={() => find(true)}><Icon name="up" /></button>
-  <button class="icon" title="Next match (Enter)" onclick={() => find()}><Icon name="down" /></button>
-  <button class="icon" title="Close search" onclick={close}><Icon name="close" /></button>
+  <button class="icon" {@attach tip('Previous match (Shift+Enter)')} onclick={() => find(true)}><Icon name="up" /></button>
+  <button class="icon" {@attach tip('Next match (Enter)')} onclick={() => find()}><Icon name="down" /></button>
+  <button class="icon" {@attach tip('Close search')} onclick={close}><Icon name="close" /></button>
 </div>
 
 <style>

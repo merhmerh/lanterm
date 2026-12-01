@@ -2,16 +2,19 @@ import { join } from 'node:path';
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, Tray } from 'electron';
 import { IPC, type SpawnOptions, type UiState } from '@shared/types';
 import { IdleMonitor } from './idleMonitor';
+import { migrateLegacyData } from './legacyData';
 import { PtyManager } from './ptyManager';
 import { listShells } from './shells';
 import { StateStore } from './stateStore';
-import { createMainWindow } from './window';
+import { applyWindowColors, createMainWindow } from './window';
 
 const isDev = !app.isPackaged;
 const startHidden = process.argv.includes('--hidden');
 
-// Lets tests / a second dev copy use a separate state folder.
-if (process.env['MYTERM_DATA_DIR']) app.setPath('userData', process.env['MYTERM_DATA_DIR']);
+// State lives in %APPDATA%\lanterm (pinned, so it doesn't follow the product name's casing).
+// LANTERM_DATA_DIR lets tests / a second dev copy use a separate state folder.
+const dataDirOverride = process.env['LANTERM_DATA_DIR'];
+app.setPath('userData', dataDirOverride || join(app.getPath('appData'), 'lanterm'));
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -56,10 +59,10 @@ function applyLoginItem(enabled: boolean): void {
 function createTray(): void {
   const icon = nativeImage.createFromPath(resource('tray.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
-  tray.setToolTip('myterm');
+  tray.setToolTip('Lanterm');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Show myterm', click: showWindow },
+      { label: 'Show Lanterm', click: showWindow },
       { type: 'separator' },
       { label: 'Quit', click: quit },
     ]),
@@ -70,6 +73,7 @@ function createTray(): void {
 function createWindow(): void {
   win = createMainWindow({
     bounds: store.get().window,
+    colors: store.get().settings.colors,
     isDev,
     icon: resource('icon.png'),
     onBoundsChanged: (b) => store.setWindow(b),
@@ -92,6 +96,7 @@ function createWindow(): void {
 
 function registerIpc(): void {
   let lastLoginItem: boolean | null = null;
+  let lastColors = JSON.stringify(store.get().settings.colors);
   ipcMain.handle(IPC.stateGet, () => store.get());
   ipcMain.on(IPC.stateSave, (_e, ui: UiState) => {
     store.setUi(ui);
@@ -99,6 +104,12 @@ function registerIpc(): void {
     if (enabled !== lastLoginItem) {
       lastLoginItem = enabled;
       applyLoginItem(enabled);
+    }
+    const colors = store.get().settings.colors;
+    const key = JSON.stringify(colors);
+    if (key !== lastColors) {
+      lastColors = key;
+      if (win) applyWindowColors(win, colors);
     }
   });
   ipcMain.handle(IPC.shellsList, () => listShells());
@@ -122,9 +133,10 @@ if (!app.requestSingleInstanceLock()) {
   // Removing the application menu removes Electron's default accelerators
   // (Ctrl+R reload, Ctrl+Shift+I, Ctrl+W, Ctrl+±/0 zoom, F11...), so those keys reach the shell.
   Menu.setApplicationMenu(null);
-  app.setAppUserModelId('dev.myterm.app');
+  app.setAppUserModelId('dev.lanterm.app');
 
   void app.whenReady().then(() => {
+    if (!dataDirOverride) migrateLegacyData(app.getPath('appData'), app.getPath('userData'));
     store = new StateStore(app.getPath('userData'));
     registerIpc();
     createWindow();

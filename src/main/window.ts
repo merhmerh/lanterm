@@ -1,10 +1,10 @@
 import { BrowserWindow, screen, shell, type Rectangle } from 'electron';
 import { join } from 'node:path';
 import type { WindowBounds } from '@shared/types';
+import { THEME_DEFAULTS, titleBarColors, type ThemeColors } from '@shared/theme';
 
-/** Must match --titlebar-h and --header-bg in the renderer's app.css. */
+/** Must match --titlebar-h in the renderer's app.css. */
 const TITLEBAR_HEIGHT = 34;
-const TITLEBAR_BG = '#252526';
 
 function visibleOnSomeDisplay(b: Rectangle): boolean {
   return screen.getAllDisplays().some((d) => {
@@ -17,6 +17,7 @@ function visibleOnSomeDisplay(b: Rectangle): boolean {
 
 export interface WindowOptions {
   bounds: WindowBounds;
+  colors: ThemeColors;
   isDev: boolean;
   icon: string;
   onBoundsChanged(b: WindowBounds): void;
@@ -36,14 +37,14 @@ export function createMainWindow(opts: WindowOptions): BrowserWindow {
     minWidth: 480,
     minHeight: 320,
     show: false,
-    title: 'myterm',
+    title: 'Lanterm',
     icon: opts.icon,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: opts.colors.background ?? THEME_DEFAULTS.background,
     autoHideMenuBar: true,
     // Frameless: the app draws its own top row (sidebar header + pane headers act as the title
     // bar); Windows keeps the native min/max/close buttons (incl. snap layouts) as an overlay.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: TITLEBAR_BG, symbolColor: '#cccccc', height: TITLEBAR_HEIGHT },
+    titleBarOverlay: { ...titleBarColors(opts.colors), height: TITLEBAR_HEIGHT },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -87,4 +88,10 @@ export function createMainWindow(opts: WindowOptions): BrowserWindow {
   if (isDev && process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL']).catch(() => {});
   else win.loadFile(join(__dirname, '../renderer/index.html')).catch(() => {});
   return win;
+}
+
+/** Recolor the native title bar overlay after the user changed colors. */
+export function applyWindowColors(win: BrowserWindow, colors: ThemeColors): void {
+  win.setTitleBarOverlay({ ...titleBarColors(colors), height: TITLEBAR_HEIGHT });
+  win.setBackgroundColor(colors.background ?? THEME_DEFAULTS.background);
 }

@@ -1,4 +1,4 @@
-# myterm
+# Lanterm
 
 A Windows terminal for working across many projects. Each project has its own split layout mixing
 PowerShell, cmd and WSL shells, and it is restored exactly as you left it — no config files, no
@@ -22,7 +22,7 @@ Your shell profiles are never modified: cwd and prompt tracking are injected at 
 
 ## Install
 
-Run `myterm Setup <version>.exe` from `release/` (build it with `pnpm dist`, see below).
+Run `Lanterm Setup <version>.exe` from `release/` (build it with `pnpm dist`, see below).
 
 ## Develop
 

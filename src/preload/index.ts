@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { IPC, type MytermApi } from '@shared/types';
+import { IPC, type LantermApi } from '@shared/types';
 
 function listen<A extends unknown[]>(channel: string, cb: (...args: A) => void): () => void {
   const handler = (_e: IpcRendererEvent, ...args: unknown[]) => cb(...(args as A));
@@ -7,7 +7,7 @@ function listen<A extends unknown[]>(channel: string, cb: (...args: A) => void):
   return () => ipcRenderer.off(channel, handler);
 }
 
-const api: MytermApi = {
+const api: LantermApi = {
   state: {
     get: () => ipcRenderer.invoke(IPC.stateGet),
     save: (state) => ipcRenderer.send(IPC.stateSave, state),
@@ -41,4 +41,4 @@ const api: MytermApi = {
   },
 };
 
-contextBridge.exposeInMainWorld('myterm', api);
+contextBridge.exposeInMainWorld('lanterm', api);

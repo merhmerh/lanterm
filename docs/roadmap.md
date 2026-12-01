@@ -1,4 +1,4 @@
-# myterm — Roadmap
+# Lanterm — Roadmap
 
 Status legend: ☐ todo · ◐ in progress · ☑ done
 
@@ -38,7 +38,7 @@ Status legend: ☐ todo · ◐ in progress · ☑ done
 ## M6 — Polish
 - ☑ Search, clickable links, font settings UI
 - ◐ DPI / multi-monitor checks — re-fit on devicePixelRatio change and off-screen bounds recovery are implemented; needs a manual check on real mixed-DPI monitors
-- ☑ Installer (electron-builder, NSIS) — `pnpm dist` → `release/myterm Setup <version>.exe` (unsigned)
+- ☑ Installer (electron-builder, NSIS) — `pnpm dist` → `release/Lanterm Setup <version>.exe` (unsigned)
 - ☑ Optional: scrollback snapshot on sleep
 
 ## Verified (automated, Windows 11 + WSL Ubuntu/fish)

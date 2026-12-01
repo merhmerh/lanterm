@@ -1,4 +1,5 @@
 // Domain + IPC types shared by main, preload and renderer.
+import type { ThemeColors } from './theme';
 
 export type ShellKind =
   | { type: 'powershell'; exe: 'pwsh' | 'powershell' }
@@ -41,6 +42,8 @@ export interface Settings {
   sidebarWidth: number;
   /** Sidebar collapsed to a narrow icon rail. */
   sidebarCollapsed: boolean;
+  /** User colors; a missing key uses the built-in default (see shared/theme.ts). */
+  colors: ThemeColors;
 }
 
 export interface WindowBounds {
@@ -74,8 +77,8 @@ export interface SpawnOptions {
   rows: number;
 }
 
-/** API exposed on `window.myterm` by the preload script. */
-export interface MytermApi {
+/** API exposed on `window.lanterm` by the preload script. */
+export interface LantermApi {
   state: {
     get(): Promise<AppState>;
     save(state: UiState): void;

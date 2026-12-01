@@ -6,7 +6,7 @@ import * as store from './lib/store.svelte';
 import * as terminals from './lib/terminals';
 
 // Debug/test handle (used by scripts/e2e-cdp.mjs). Read-only helpers + the store.
-(window as unknown as Record<string, unknown>)['__myterm'] = {
+(window as unknown as Record<string, unknown>)['__lanterm'] = {
   store,
   text(paneId: string): string {
     const t = terminals.get(paneId)?.term;

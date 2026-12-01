@@ -14,13 +14,14 @@
   } from '../lib/store.svelte';
   import { allPanes } from '../lib/tree';
   import Icon from './Icon.svelte';
+  import { tip } from '../lib/tooltip';
   import Rail from './Rail.svelte';
   import AppMark from './AppMark.svelte';
   import { projectMenuItems } from '../lib/projectMenu';
-  import Menu, { type MenuItem } from './Menu.svelte';
+  import Menu, { type MenuAnchor, type MenuItem } from './Menu.svelte';
 
 
-  let menu = $state<{ x: number; y: number; anchor?: DOMRect; items: MenuItem[] } | null>(null);
+  let menu = $state<{ anchor: MenuAnchor; side: 'right' | 'bottom'; keyboard: boolean; items: MenuItem[] } | null>(null);
   let menuFor = $state<string | null>(null);
   let filter = $state('');
   let filterEl = $state<HTMLInputElement>();
@@ -102,17 +103,19 @@
     return allPanes(p.root).length;
   }
 
-  function openMenu(e: MouseEvent, p: Project, index: number, atPointer = false) {
+  /** Beside the row's "…" button (to the right, so it never covers the list), or at the pointer for a right-click. */
+  function placeMenu(e: MouseEvent, atPointer: boolean): Pick<NonNullable<typeof menu>, 'anchor' | 'side' | 'keyboard'> {
     e.preventDefault();
     e.stopPropagation();
-    const btn = (e.currentTarget as HTMLElement).closest('.item')?.querySelector('.more') as HTMLElement | null;
-    const r = (atPointer ? null : btn?.getBoundingClientRect()) ?? new DOMRect(e.clientX, e.clientY, 0, 0);
+    const btn = (e.currentTarget as HTMLElement).closest('.item')?.querySelector('.more');
+    if (atPointer || !btn) return { anchor: { x: e.clientX, y: e.clientY }, side: 'bottom', keyboard: false };
+    return { anchor: btn, side: 'right', keyboard: e.detail === 0 };
+  }
+
+  function openMenu(e: MouseEvent, p: Project, atPointer = false) {
     menuFor = p.id;
     menu = {
-      // Open to the right of the sidebar so it never covers the project list.
-      x: atPointer ? e.clientX : r.right + 6,
-      y: atPointer ? e.clientY : r.top - 4,
-      anchor: atPointer ? undefined : r,
+      ...placeMenu(e, atPointer),
       items: projectMenuItems(p, {
         rename: () => (store.renamingProjectId = p.id),
         // Keep the row highlighted while the confirmation is open.
@@ -123,16 +126,9 @@
   }
 
   function openQuickMenu(e: MouseEvent, p: Project) {
-    e.preventDefault();
-    e.stopPropagation();
-    const btn = (e.currentTarget as HTMLElement).closest('.item')?.querySelector('.more') as HTMLElement | null;
-    const atPointer = e.type === 'contextmenu';
-    const r = (atPointer ? null : btn?.getBoundingClientRect()) ?? new DOMRect(e.clientX, e.clientY, 0, 0);
     menuFor = p.id;
     menu = {
-      x: atPointer ? e.clientX : r.right + 6,
-      y: atPointer ? e.clientY : r.top - 4,
-      anchor: atPointer ? undefined : r,
+      ...placeMenu(e, e.type === 'contextmenu'),
       items: [
         { label: 'Open', action: () => showProject(p.id) },
         { label: 'Sleep now', hint: 'closes shells', disabled: !running(p) || p.id === visibleId, action: () => sleepProject(p.id) },
@@ -158,24 +154,22 @@
 {:else}
 <aside class="sidebar" style:width="{width}px">
   <div class="top drag">
-    <span class="brand" aria-hidden="true"><AppMark size={16} /><span>myterm</span></span>
-    <button class="icon" class:active={store.settingsOpen} title="Settings" aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}><Icon name="gear" /></button>
-    <button class="icon" title="Collapse sidebar" aria-label="Collapse sidebar" onclick={() => ui().settings.sidebarCollapsed = true}><Icon name="sidebar" /></button>
+    <span class="brand" aria-hidden="true"><AppMark size={16} /><span>Lanterm</span></span>
+    <button class="icon" class:active={store.settingsOpen} {@attach tip('Settings')} aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}><Icon name="gear" /></button>
+    <button class="icon" {@attach tip('Collapse sidebar')} aria-label="Collapse sidebar" onclick={() => ui().settings.sidebarCollapsed = true}><Icon name="sidebar" /></button>
   </div>
 
   {#if scratch}
-    {@const on = running(scratch)}
     <div class="quick">
       <div class="item" class:visible={scratch.id === visibleId} class:menu-open={menuFor === scratch.id} oncontextmenu={(e) => openQuickMenu(e, scratch)} role="presentation">
         <button
           class="main"
           onclick={() => showProject(scratch.id)}
-          title={on ? 'Quick shell — a terminal that is not part of any project' : 'Quick shell — click to open'}
         >
-          <span class="status quick-icon" class:on><Icon name="terminal" size={16} /></span>
+          <span class="quick-icon"><Icon name="terminal" size={16} /></span>
           <span class="name">Quick shell</span>
         </button>
-        <button class="icon more" title="Quick shell options" aria-label="Quick shell options" onclick={(e) => openQuickMenu(e, scratch)}><Icon name="more" /></button>
+        <button class="icon more" {@attach tip('More')} aria-label="Quick shell options" onclick={(e) => openQuickMenu(e, scratch)}><Icon name="more" /></button>
       </div>
     </div>
   {/if}
@@ -184,7 +178,6 @@
     <span>Projects</span>
     <button
       class="add"
-      title="Create a new project"
       onclick={() => {
         filter = '';
         addProject();
@@ -206,7 +199,7 @@
         }}
       />
       {#if filter}
-        <button class="icon clear" title="Clear filter" aria-label="Clear filter" onclick={() => ((filter = ''), filterEl?.focus())}><Icon name="close" size={16} /></button>
+        <button class="icon clear" {@attach tip('Clear filter')} aria-label="Clear filter" onclick={() => ((filter = ''), filterEl?.focus())}><Icon name="close" size={16} /></button>
       {/if}
     </div>
   {/if}
@@ -214,19 +207,17 @@
   <ul class="list" bind:this={listEl} ondragover={(e) => e.preventDefault()} ondrop={onDrop}>
     {#each shown as p (p.id)}
       {@const i = projects.indexOf(p)}
-      {@const awake = running(p)}
       <li
         class="item"
         data-project-id={p.id}
         style:--pc={p.color ?? null}
-        class:colored={!!p.color}
         class:visible={p.id === visibleId}
         class:menu-open={menuFor === p.id}
         class:dragging={dragId === p.id}
         class:drop-before={dropIndex === i && dragId !== p.id}
         class:drop-after={dropIndex === projects.length && i === projects.length - 1}
         draggable={store.renamingProjectId !== p.id && !filter}
-        oncontextmenu={(e) => openMenu(e, p, i, true)}
+        oncontextmenu={(e) => openMenu(e, p, true)}
         ondragstart={(e) => {
           dragId = p.id;
           e.dataTransfer?.setData('text/plain', p.id);
@@ -243,9 +234,7 @@
       >
         {#if store.renamingProjectId === p.id}
           <div class="main">
-            <span class="status" class:running={awake} style:--c={p.color ?? (awake ? 'var(--running)' : 'var(--muted)')}>
-              {#if awake}<span class="dot"></span>{:else if !p.root}<span class="ring"></span>{:else}<Icon name="sleep" size={16} />{/if}
-            </span>
+            {#if p.color}<span class="swatch" aria-hidden="true"></span>{/if}
             <input
               class="rename"
               aria-label="Project name"
@@ -262,18 +251,11 @@
             class="main"
             onclick={() => showProject(p.id)}
             ondblclick={() => (store.renamingProjectId = p.id)}
-            title={!p.root
-              ? `${p.name} — no terminals open`
-              : awake
-                ? `${p.name} — ${paneCount(p)} terminal${paneCount(p) === 1 ? '' : 's'} running. Double-click to rename.`
-                : `${p.name} — sleeping, click to wake`}
           >
-            <span class="status" class:running={awake} style:--c={p.color ?? (awake ? 'var(--running)' : 'var(--muted)')}>
-              {#if awake}<span class="dot"></span>{:else if !p.root}<span class="ring"></span>{:else}<Icon name="sleep" size={16} />{/if}
-            </span>
+            {#if p.color}<span class="swatch" aria-hidden="true"></span>{/if}
             <span class="name">{p.name}</span>
           </button>
-          <button class="icon more" title="Rename, color, delete…" aria-label="Project options for {p.name}" onclick={(e) => openMenu(e, p, i)}
+          <button class="icon more" {@attach tip('More')} aria-label="Project options for {p.name}" onclick={(e) => openMenu(e, p)}
             ><Icon name="more" /></button
           >
         {/if}
@@ -287,12 +269,13 @@
     {/each}
   </ul>
 
-  <div class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize" onpointerdown={startResize}></div>
+  <div class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" onpointerdown={startResize}></div>
 
 </aside>
 {/if}
 
 {#if menu}
+  {#key menu}
   <Menu
     {...menu}
     onclose={() => {
@@ -300,6 +283,7 @@
       menuFor = null;
     }}
   />
+  {/key}
 {/if}
 
 <style>
@@ -318,10 +302,8 @@
     border-bottom: 1px solid var(--border);
   }
   .quick-icon {
+    display: flex;
     color: var(--muted);
-  }
-  .quick-icon.on {
-    color: var(--running);
   }
   .filter {
     flex: none;
@@ -442,28 +424,6 @@
     background: var(--selected-bg);
     color: #fff;
   }
-  .item.visible::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 7px;
-    bottom: 7px;
-    width: 3px;
-    border-radius: 2px;
-    background: var(--pc, var(--accent));
-    opacity: 1;
-  }
-  .item.colored:not(.visible)::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 7px;
-    bottom: 7px;
-    width: 3px;
-    border-radius: 2px;
-    background: var(--pc);
-    opacity: 0.75;
-  }
   .item.dragging {
     opacity: 0.5;
   }
@@ -490,37 +450,18 @@
     outline: 1px solid var(--accent);
     outline-offset: -1px;
   }
-  .status {
-    width: 16px;
-    display: flex;
-    justify-content: center;
-    color: var(--muted);
+  /* A project's own color (chosen in its menu); projects without one show nothing. */
+  .swatch {
     flex: none;
-  }
-  .dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--c);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 25%, transparent);
-  }
-  .ring {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    border: 1.5px solid var(--c);
-  }
-  .status:not(.running) {
-    color: var(--c);
-    opacity: 0.85;
+    background: var(--pc);
   }
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .item:not(.visible) .main:has(.status:not(.running)) .name {
-    color: var(--muted);
   }
   .item:hover .name {
     color: var(--fg);

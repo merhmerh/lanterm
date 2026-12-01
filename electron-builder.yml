@@ -1,5 +1,5 @@
-appId: dev.myterm.app
-productName: myterm
+appId: dev.lanterm.app
+productName: Lanterm
 # node-pty and koffi ship prebuilt N-API binaries; no rebuild against Electron needed.
 npmRebuild: false
 directories:

@@ -1,4 +1,4 @@
-__myterm_zdir="$ZDOTDIR"
-ZDOTDIR="$MYTERM_USER_ZDOTDIR"
+__lanterm_zdir="$ZDOTDIR"
+ZDOTDIR="$LANTERM_USER_ZDOTDIR"
 [ -f "$ZDOTDIR/.zprofile" ] && . "$ZDOTDIR/.zprofile"
-ZDOTDIR="$__myterm_zdir"
+ZDOTDIR="$__lanterm_zdir"

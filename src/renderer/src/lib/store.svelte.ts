@@ -73,12 +73,12 @@ export function visibleProject(): Project | undefined {
 }
 
 export async function init(): Promise<void> {
-  const state = await window.myterm.state.get();
+  const state = await window.lanterm.state.get();
   const { window: _w, ...rest } = state;
   store.ui = rest;
   if (rest.visibleProjectId) store.awake[rest.visibleProjectId] = true;
 
-  window.myterm.pane.onCwd((paneId, cwd) => {
+  window.lanterm.pane.onCwd((paneId, cwd) => {
     for (const p of store.ui?.projects ?? []) {
       const f = findPane(p.root, paneId);
       if (f) {
@@ -87,8 +87,8 @@ export async function init(): Promise<void> {
       }
     }
   });
-  window.myterm.project.onSlept((projectId) => sleepProject(projectId, false));
-  void window.myterm.shells.list().then((s) => (store.shells = s));
+  window.lanterm.project.onSlept((projectId) => sleepProject(projectId, false));
+  void window.lanterm.shells.list().then((s) => (store.shells = s));
 }
 
 // ---- projects ----
@@ -186,7 +186,7 @@ export function closePane(project: Project, paneId: string): void {
 
 /** Closes a pane, asking first if a command is still running in it. */
 export async function requestClosePane(project: Project, paneId: string): Promise<void> {
-  if (!store.exited[paneId] && (await window.myterm.pty.busy([paneId]))) {
+  if (!store.exited[paneId] && (await window.lanterm.pty.busy([paneId]))) {
     askConfirm({
       title: 'Close this terminal?',
       message: 'A command is still running in this pane. Closing it will stop the command.',
@@ -203,7 +203,7 @@ export async function requestClosePane(project: Project, paneId: string): Promis
  */
 export async function requestDeleteProject(project: Project, onclose?: () => void): Promise<void> {
   const panes = allPanes(project.root);
-  const busy = !!store.awake[project.id] && panes.length > 0 && (await window.myterm.pty.busy(panes.map((p) => p.id)));
+  const busy = !!store.awake[project.id] && panes.length > 0 && (await window.lanterm.pty.busy(panes.map((p) => p.id)));
   if (!busy) {
     deleteProject(project.id);
     onclose?.();

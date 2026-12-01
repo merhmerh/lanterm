@@ -1,8 +1,8 @@
-import type { MytermApi } from '../shared/types';
+import type { LantermApi } from '../shared/types';
 
 declare global {
   interface Window {
-    myterm: MytermApi;
+    lanterm: LantermApi;
   }
 }
 

@@ -1,5 +1,6 @@
 import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
+import { isHex, THEME_DEFAULTS, type ThemeColors, type ThemeKey } from '@shared/theme';
 import type { AppState, PaneNode, Project, Settings, ShellKind, UiState, WindowBounds } from '@shared/types';
 
 const SAVE_DEBOUNCE_MS = 500;
@@ -22,6 +23,7 @@ function defaultSettings(): Settings {
     defaultShell: defaultShell(),
     sidebarWidth: 220,
     sidebarCollapsed: false,
+    colors: {},
   };
 }
 
@@ -56,6 +58,13 @@ export function defaultState(): AppState {
 }
 
 // ---- validation: never trust the file; repair what we can, drop what we can't ----
+
+function validColors(v: unknown): ThemeColors {
+  const out: ThemeColors = {};
+  if (!isObj(v)) return out;
+  for (const k of Object.keys(THEME_DEFAULTS) as ThemeKey[]) if (isHex(v[k])) out[k] = v[k];
+  return out;
+}
 
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -129,6 +138,7 @@ export function validateState(raw: unknown): AppState | null {
         ? Math.round(Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, s['sidebarWidth'])))
         : d.sidebarWidth,
     sidebarCollapsed: typeof s['sidebarCollapsed'] === 'boolean' ? s['sidebarCollapsed'] : d.sidebarCollapsed,
+    colors: validColors(s['colors']),
   };
   const w = isObj(raw['window']) ? raw['window'] : {};
   const num = (k: string) => (typeof w[k] === 'number' && Number.isFinite(w[k]) ? Math.round(w[k] as number) : undefined);

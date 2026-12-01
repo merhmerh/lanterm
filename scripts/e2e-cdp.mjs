@@ -6,14 +6,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [stepsFile, outDir = 'e2e-out', dataDir = join(process.env.TEMP ?? '.', 'myterm-e2e')] = process.argv.slice(2);
+const [stepsFile, outDir = 'e2e-out', dataDir = join(process.env.TEMP ?? '.', 'lanterm-e2e')] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const port = 9333;
-// MYTERM_EXE=release/win-unpacked/myterm.exe tests the packaged app instead of the dev build.
-const exe = process.env.MYTERM_EXE ? resolve(process.env.MYTERM_EXE) : resolve('node_modules/electron/dist/electron.exe');
-const args = process.env.MYTERM_EXE ? [] : ['.'];
+// LANTERM_EXE=release/win-unpacked/Lanterm.exe tests the packaged app instead of the dev build.
+const exe = process.env.LANTERM_EXE ? resolve(process.env.LANTERM_EXE) : resolve('node_modules/electron/dist/electron.exe');
+const args = process.env.LANTERM_EXE ? [] : ['.'];
 const child = spawn(exe, [...args, `--remote-debugging-port=${port}`], {
-  env: { ...process.env, MYTERM_DATA_DIR: dataDir },
+  env: { ...process.env, LANTERM_DATA_DIR: dataDir },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let log = '';

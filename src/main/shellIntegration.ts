@@ -15,8 +15,8 @@ const psEncoded = new Map<boolean, string>();
 function powershellEncodedCommand(spare: boolean): string {
   let enc = psEncoded.get(spare);
   if (!enc) {
-    let script = readFileSync(join(integrationDir(), 'myterm.ps1'), 'utf8');
-    if (spare) script += '\n' + readFileSync(join(integrationDir(), 'myterm-spare.ps1'), 'utf8');
+    let script = readFileSync(join(integrationDir(), 'lanterm.ps1'), 'utf8');
+    if (spare) script += '\n' + readFileSync(join(integrationDir(), 'lanterm-spare.ps1'), 'utf8');
     enc = Buffer.from(script, 'utf16le').toString('base64');
     psEncoded.set(spare, enc);
   }
@@ -36,12 +36,12 @@ export interface SpawnCommand {
 
 /**
  * `spare: true` builds a pre-warmed PowerShell that waits for its folder on stdin
- * (see myterm-spare.ps1 and SparePool).
+ * (see lanterm-spare.ps1 and SparePool).
  */
 export function buildSpawn(shell: ShellKind, cwd: string, spare = false): SpawnCommand {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
-  env['TERM_PROGRAM'] = 'myterm';
+  env['TERM_PROGRAM'] = 'lanterm';
   env['COLORTERM'] = 'truecolor';
   const home = homedir();
 
@@ -61,14 +61,14 @@ export function buildSpawn(shell: ShellKind, cwd: string, spare = false): SpawnC
       return { file: process.env['ComSpec'] || 'cmd.exe', args: [], cwd: cwd || home, env };
     }
     case 'wsl': {
-      // The bootstrap cds into MYTERM_CWD itself (falling back to ~) because `wsl --cd` fails hard
+      // The bootstrap cds into LANTERM_CWD itself (falling back to ~) because `wsl --cd` fails hard
       // when a saved folder no longer exists.
-      env['MYTERM_SI'] = integrationDir();
-      env['MYTERM_CWD'] = cwd;
-      env['WSLENV'] = [env['WSLENV'], 'MYTERM_SI/p', 'MYTERM_CWD/u'].filter(Boolean).join(':');
+      env['LANTERM_SI'] = integrationDir();
+      env['LANTERM_CWD'] = cwd;
+      env['WSLENV'] = [env['WSLENV'], 'LANTERM_SI/p', 'LANTERM_CWD/u'].filter(Boolean).join(':');
       return {
         file: 'wsl.exe',
-        args: ['-d', shell.distro, '--cd', '~', '--exec', 'sh', '-c', '. "$MYTERM_SI/wsl-bootstrap.sh"'],
+        args: ['-d', shell.distro, '--cd', '~', '--exec', 'sh', '-c', '. "$LANTERM_SI/wsl-bootstrap.sh"'],
         cwd: home,
         env,
       };

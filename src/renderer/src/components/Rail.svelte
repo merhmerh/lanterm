@@ -3,20 +3,19 @@
   import type { Project } from '@shared/types';
   import { addProject, scratchProject, showProject, store, ui, userProjects } from '../lib/store.svelte';
   import Icon from './Icon.svelte';
+  import { tip } from '../lib/tooltip';
   import Menu, { type MenuItem } from './Menu.svelte';
   import { projectMenuItems } from '../lib/projectMenu';
 
-  let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  let menu = $state<{ anchor: Element; items: MenuItem[] } | null>(null);
   let menuFor = $state<string | null>(null);
 
   function openMenu(e: MouseEvent, p: Project) {
     e.preventDefault();
     menuFor = p.id;
     // Beside the rail, level with the badge, like the sidebar's menu.
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     menu = {
-      x: r.right + 10,
-      y: r.top - 4,
+      anchor: e.currentTarget as Element,
       items: projectMenuItems(p, {
         rename: () => {
           // Renaming happens in the full sidebar.
@@ -37,7 +36,7 @@
     ui().settings.sidebarCollapsed = false;
   }
 
-  /** Short badge label: "api-server" → "AS", "Project 15" → "P15", "myterm" → "MY". */
+  /** Short badge label: "api-server" → "AS", "Project 15" → "P15", "lanterm" → "LA". */
   function initials(name: string): string {
     const words = name.split(/[\s\-_.]+/).filter(Boolean);
     const last = words[words.length - 1] ?? '';
@@ -63,23 +62,18 @@
     return out;
   });
 
-  function status(p: Project): string {
-    if (!p.root) return 'no terminals open';
-    return store.awake[p.id] ? 'running' : 'sleeping';
-  }
 </script>
 
 <nav class="rail" aria-label="Projects">
   <div class="top drag">
-    <button class="icon" title="Expand sidebar" aria-label="Expand sidebar" onclick={expand}><Icon name="sidebarOpen" /></button>
+    <button class="icon" {@attach tip('Expand sidebar')} aria-label="Expand sidebar" onclick={expand}><Icon name="sidebarOpen" /></button>
   </div>
 
   {#if scratch}
     <button
       class="badge quick"
       class:visible={scratch.id === visibleId}
-      class:on={store.awake[scratch.id] && !!scratch.root}
-      title="Quick shell"
+      {@attach tip('Quick shell')}
       aria-label="Quick shell"
       onclick={() => showProject(scratch.id)}><Icon name="terminal" size={16} /></button
     >
@@ -92,16 +86,14 @@
         class="badge"
         class:visible={p.id === visibleId}
         class:menu-open={menuFor === p.id}
-        class:sleeping={!store.awake[p.id] || !p.root}
         style:--pc={p.color ?? null}
         class:colored={!!p.color}
-        title="{p.name} — {status(p)}. Right-click for options."
-        aria-label="{p.name}, {status(p)}"
+        {@attach tip(p.name)}
+        aria-label={p.name}
         onclick={() => showProject(p.id)}
         oncontextmenu={(e) => openMenu(e, p)}
       >
         {labels.get(p.id)}
-        {#if store.awake[p.id] && p.root}<span class="run"></span>{/if}
       </button>
     {/each}
   </div>
@@ -109,27 +101,30 @@
   <div class="bottom">
     <button
       class="badge add"
-      title="New project"
+      {@attach tip('New project')}
       aria-label="New project"
       onclick={() => {
         expand();
         addProject();
       }}><Icon name="plus" size={16} /></button
     >
-    <button class="icon settings" class:active={store.settingsOpen} title="Settings" aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}
+    <button class="icon settings" class:active={store.settingsOpen} {@attach tip('Settings')} aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}
       ><Icon name="gear" /></button
     >
   </div>
 </nav>
 
 {#if menu}
+  {#key menu}
   <Menu
     {...menu}
+    side="right"
     onclose={() => {
       menu = null;
       menuFor = null;
     }}
   />
+  {/key}
 {/if}
 
 <style>
@@ -209,14 +204,8 @@
     margin-top: 2px;
     color: var(--muted);
   }
-  .badge.quick.on {
-    color: var(--running);
-  }
   .badge.colored {
     background: color-mix(in srgb, var(--pc) 28%, var(--input-bg));
-  }
-  .badge.sleeping {
-    color: var(--muted);
   }
   .badge:hover {
     background: var(--selected-bg);
@@ -242,16 +231,6 @@
   .badge.add:hover {
     border-color: var(--accent);
     color: var(--fg);
-  }
-  .run {
-    position: absolute;
-    right: -2px;
-    bottom: -2px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--running);
-    border: 2px solid var(--sidebar-bg);
   }
   .settings {
     flex: none;

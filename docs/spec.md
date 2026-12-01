@@ -1,4 +1,4 @@
-# myterm — Product spec
+# Lanterm — Product spec
 
 ## Problem
 
@@ -37,7 +37,7 @@ Close the app → reopen → every project has the same layout, same shells, sam
 ### Restore
 - **Restore = layout only**: projects, split tree, shell per pane, folder per pane, sizes, which project was visible.
 - Running programs are **not** restored (accepted limitation — closing kills them).
-- On app start, **only the visible project** spawns its shells. Other projects show as 💤 sleeping and spawn on first click.
+- On app start, **only the visible project** spawns its shells. Other projects sleep (no visible marker) and spawn on first click.
 
 ### Idle sleep
 A project is put to sleep (shells closed, layout and folders kept, shown as 💤) when **all** are true:
@@ -61,6 +61,7 @@ Optional (later): snapshot the last ~1000 lines of each pane on sleep and show t
 - Clickable links.
 - Search in terminal output.
 - Font family/size setting in the UI.
+- Colors in the UI: accent, background, sidebar and text (picker with presets, per-color reset). Other shades follow from these.
 - Browser accelerator keys disabled (F5 / Ctrl+R must reach the shell, not reload the app).
 - Closing a pane kills its whole process tree.
 - Correct at 125%/150% DPI and when moving between monitors with different scaling.

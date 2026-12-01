@@ -32,7 +32,7 @@ interface Session extends PaneRuntime {
   oscTail: string;
   /** Spare only: true once the spare script is waiting for its folder. */
   spareReady: boolean;
-  /** PowerShell bound myterm's private paste chord (PSReadLine native multi-line paste). */
+  /** PowerShell bound Lanterm's private paste chord (PSReadLine native multi-line paste). */
   psReadLinePaste: boolean;
 }
 
@@ -44,7 +44,9 @@ export interface PtyEvents {
 
 type PsExe = 'pwsh' | 'powershell';
 
-const debug = process.env['MYTERM_DEBUG'] ? (...a: unknown[]) => console.log('[pty]', ...a) : () => {};
+/** OSC 1337 payload our shell integration uses to report the background job count. */
+const JOBS_PREFIX = 'lanterm-jobs=';
+const debug = process.env['LANTERM_DEBUG'] ? (...a: unknown[]) => console.log('[pty]', ...a) : () => {};
 
 export class PtyManager {
   private sessions = new Map<string, Session>();
@@ -273,9 +275,9 @@ export class PtyManager {
         const mark = payload[0];
         if (mark === 'A' || mark === 'B' || mark === 'C' || mark === 'D') s.mark = mark;
       } else if (code === '1337') {
-        if (payload.startsWith('myterm-jobs=')) s.jobs = parseInt(payload.slice(12), 10) || 0;
-        else if (payload === 'myterm-paste=psreadline') s.psReadLinePaste = true;
-        else if (payload === 'myterm-spare-ready') {
+        if (payload.startsWith(JOBS_PREFIX)) s.jobs = parseInt(payload.slice(JOBS_PREFIX.length), 10) || 0;
+        else if (payload === 'lanterm-paste=psreadline') s.psReadLinePaste = true;
+        else if (payload === 'lanterm-spare-ready') {
           s.spareReady = true;
           debug('spare ready');
         }

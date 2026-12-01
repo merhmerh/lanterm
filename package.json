@@ -1,5 +1,6 @@
 {
-  "name": "myterm",
+  "name": "lanterm",
+  "productName": "Lanterm",
   "version": "0.1.0",
   "private": true,
   "description": "Project-oriented Windows terminal with persistent split layouts",
@@ -22,6 +23,8 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^24.0.0",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/svelte": "0.1.0-beta.23",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-search": "^0.16.0",
     "@xterm/addon-serialize": "^0.14.0",
