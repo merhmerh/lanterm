@@ -41,6 +41,10 @@
   let el: HTMLDivElement;
   let pos = $state({ left: -9999, top: -9999 });
 
+  function titlebarH(): number {
+    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--titlebar-h')) || 0;
+  }
+
   function focusables(): HTMLElement[] {
     return [...el.querySelectorAll<HTMLElement>('[data-menu-focus]:not(:disabled)')];
   }
@@ -60,7 +64,8 @@
     if (top + r.height > window.innerHeight - 4 && anchor) top = anchor.top - r.height - 2;
     pos = {
       left: Math.max(4, Math.min(x, window.innerWidth - r.width - 4)),
-      top: Math.max(4, Math.min(top, window.innerHeight - r.height - 4)),
+      // Never under the top row (title bar / window buttons).
+      top: Math.max(titlebarH() + 4, Math.min(top, window.innerHeight - r.height - 4)),
     };
     const restore = document.activeElement as HTMLElement | null;
     focusables()[0]?.focus({ preventScroll: true });
@@ -139,9 +144,10 @@
 <style>
   .menu {
     position: fixed;
+    -webkit-app-region: no-drag;
     z-index: 100;
     min-width: 190px;
-    max-height: calc(100vh - 8px);
+    max-height: calc(100vh - var(--titlebar-h) - 8px);
     overflow-y: auto;
     padding: 4px;
     background: var(--menu-bg);

@@ -3,7 +3,24 @@
   import PaneView from './PaneView.svelte';
   import SplitView from './SplitView.svelte';
 
-  let { node, project, visible }: { node: PaneNode; project: Project; visible: boolean } = $props();
+  let {
+    node,
+    project,
+    visible,
+    top = true,
+    right = true,
+    left = true,
+  }: {
+    node: PaneNode;
+    project: Project;
+    visible: boolean;
+    /** This subtree touches the window's top edge (its pane headers form the title bar). */
+    top?: boolean;
+    /** This subtree touches the right edge (top-right header must clear the window buttons). */
+    right?: boolean;
+    /** This subtree touches the left edge (top-left header shows the project name when the sidebar is collapsed). */
+    left?: boolean;
+  } = $props();
   let container = $state<HTMLDivElement>();
 
   // Smallest pane a drag may produce, in px (keeps the pane header's buttons usable).
@@ -45,7 +62,7 @@
 </script>
 
 {#if node.kind === 'leaf'}
-  <PaneView pane={node.pane} {project} {visible} />
+  <PaneView pane={node.pane} {project} {visible} titlebar={top} controls={top && right} first={top && left} />
 {:else}
   <div class="split {node.dir}" bind:this={container}>
     {#each node.children as child, i (child.id)}
@@ -58,7 +75,14 @@
         ></div>
       {/if}
       <div class="cell" style:flex-grow={node.sizes[i] ?? 1}>
-        <SplitView node={child} {project} {visible} />
+        <SplitView
+          node={child}
+          {project}
+          {visible}
+          top={top && (node.dir === 'row' || i === 0)}
+          right={right && (node.dir === 'column' || i === node.children.length - 1)}
+          left={left && (node.dir === 'column' || i === 0)}
+        />
       </div>
     {/each}
   </div>

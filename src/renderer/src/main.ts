@@ -23,4 +23,19 @@ import * as terminals from './lib/terminals';
   select: (paneId: string, line: number) => terminals.get(paneId)?.term.selectLines(line, line),
 };
 
+// Frameless window: track how much of the top-right the native window buttons cover.
+type Wco = EventTarget & { visible: boolean; getTitlebarAreaRect(): DOMRect };
+const wco = (navigator as Navigator & { windowControlsOverlay?: Wco }).windowControlsOverlay;
+if (wco) {
+  const update = () => {
+    if (!wco.visible) return; // e.g. a plain browser (UI preview): leave --wco-right as is
+    const r = wco.getTitlebarAreaRect();
+    const right = r.width > 0 ? Math.max(0, window.innerWidth - (r.x + r.width)) : 0;
+    document.documentElement.style.setProperty('--wco-right', `${Math.ceil(right)}px`);
+  };
+  wco.addEventListener('geometrychange', update);
+  window.addEventListener('resize', update);
+  update();
+}
+
 mount(App, { target: document.getElementById('app')! });

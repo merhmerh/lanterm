@@ -16,6 +16,10 @@
   --warn: #e0a050;
   --wsl: #e5a35a;
   --running: #3fb950;
+  /* Frameless window: height of the top row (= native window-controls overlay, see main/window.ts). */
+  --titlebar-h: 34px;
+  /* Width taken by the native min/max/close buttons at the top right (set from JS). */
+  --wco-right: 0px;
   color-scheme: dark;
 }
 
@@ -126,4 +130,16 @@ button.danger-solid:focus-visible,
 button.primary:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 1px;
+}
+
+/* Frameless window: areas that drag the window (double-click maximizes). Controls opt out. */
+.drag {
+  -webkit-app-region: drag;
+}
+.drag button,
+.drag input,
+.drag select,
+.drag a,
+.no-drag {
+  -webkit-app-region: no-drag;
 }

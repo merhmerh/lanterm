@@ -63,7 +63,9 @@
 <style>
   .backdrop {
     position: fixed;
-    inset: 0;
+    /* Below the top row: it stays a working title bar (drag, window buttons) while a dialog is open. */
+    inset: var(--titlebar-h) 0 0 0;
+    -webkit-app-region: no-drag;
     z-index: 60;
     background: rgba(0, 0, 0, 0.5);
     display: flex;
@@ -74,7 +76,7 @@
   .dialog {
     width: 380px;
     max-width: calc(100vw - 32px);
-    max-height: calc(100vh - 24px);
+    max-height: calc(100vh - var(--titlebar-h) - 24px);
     overflow-y: auto;
     box-sizing: border-box;
     padding: 18px 20px 16px;

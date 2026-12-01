@@ -8,7 +8,33 @@
   import SearchBar from './SearchBar.svelte';
   import TerminalHost from './TerminalHost.svelte';
 
-  let { pane, project, visible }: { pane: Pane; project: Project; visible: boolean } = $props();
+  let {
+    pane,
+    project,
+    visible,
+    titlebar = false,
+    controls = false,
+    first = false,
+  }: {
+    pane: Pane;
+    project: Project;
+    visible: boolean;
+    /** Header sits in the window's top row: it drags the window. */
+    titlebar?: boolean;
+    /** Header is under the native window buttons: leave room for them. */
+    controls?: boolean;
+    /** Top-left pane: shows the project name in the top row while the sidebar is collapsed. */
+    first?: boolean;
+  } = $props();
+
+  const showProjectName = $derived(first && !!store.ui?.settings.sidebarCollapsed);
+
+  /** Compact shell tag for cramped headers. */
+  function shellShort(s: Pane['shell']): string {
+    if (s.type === 'cmd') return 'cmd';
+    if (s.type === 'wsl') return s.distro.length > 6 ? s.distro.slice(0, 5) + '…' : s.distro;
+    return s.exe === 'pwsh' ? 'PS' : 'PS 5';
+  }
   let menu = $state<{ x: number; y: number; anchor?: DOMRect; items: MenuItem[] } | null>(null);
 
   // Smallest pane a split may create (matches the drag minimum in SplitView).
@@ -69,9 +95,15 @@
 </script>
 
 <div class="pane" bind:this={paneEl} class:active onmousedown={activate} role="presentation">
-  <div class="header">
-    <span class="shell" class:wsl={pane.shell.type === 'wsl'} title={shellLabel(pane.shell)}>{shellLabel(pane.shell)}</span>
-    <span class="cwd" title={pane.cwd}><bdi>{displayCwd(pane.cwd)}</bdi></span>
+  <div class="header" class:drag={titlebar} class:controls class:has-chip={showProjectName}>
+    {#if showProjectName}
+      <span class="project-name no-drag" title="Project: {project.name}" style:--pc={project.color ?? null}>{project.name}</span>
+      <span class="crumb" aria-hidden="true">›</span>
+    {/if}
+    <span class="shell no-drag" class:wsl={pane.shell.type === 'wsl'} title={shellLabel(pane.shell)}
+      ><span class="long">{shellLabel(pane.shell)}</span><span class="short">{shellShort(pane.shell)}</span></span
+    >
+    <span class="cwd no-drag" title={pane.cwd}><bdi>{displayCwd(pane.cwd)}</bdi></span>
     <span class="spacer"></span>
     <button class="icon split-btn" title={canRight ? 'Split right (same shell)' : 'Too narrow to split right'} aria-disabled={!canRight} onclick={() => canRight && doSplit('row')}><Icon name="splitRight" /></button>
     <button class="icon split-btn" title={canDown ? 'Split down (same shell)' : 'Too short to split down'} aria-disabled={!canDown} onclick={() => canDown && doSplit('column')}><Icon name="splitDown" /></button>
@@ -110,7 +142,8 @@
   }
   .header {
     flex: none;
-    height: 28px;
+    box-sizing: border-box;
+    height: var(--titlebar-h);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -136,6 +169,41 @@
   .header .icon {
     flex: none;
   }
+  .header.controls {
+    position: relative;
+    padding-right: calc(var(--wco-right) + 14px);
+  }
+  /* Separates the pane's own buttons from the window's min/max/close. */
+  .header.controls::after {
+    content: '';
+    position: absolute;
+    right: calc(var(--wco-right) + 6px);
+    top: 8px;
+    bottom: 8px;
+    width: 1px;
+    background: var(--muted);
+    opacity: 0.45;
+  }
+  .project-name {
+    flex: 0 1 auto;
+    min-width: 28px;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--pc, var(--accent)) 22%, transparent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .crumb {
+    flex: none;
+    color: var(--muted);
+  }
+  .shell .short {
+    display: none;
+  }
   .header .icon[aria-disabled='true'] {
     opacity: 0.35;
     cursor: default;
@@ -157,6 +225,47 @@
     }
     .shell {
       flex-shrink: 1;
+    }
+    .shell .long {
+      display: none;
+    }
+    .shell .short {
+      display: inline;
+    }
+    .crumb {
+      display: none;
+    }
+    /* The chip gives way before the shell tag. */
+    .header.has-chip .shell {
+      flex-shrink: 0;
+    }
+  }
+  /* Header also carrying the project chip: compact earlier so … and ✕ always fit. */
+  @container (max-width: 360px) {
+    .header.has-chip .split-btn[aria-disabled='true'],
+    .header.has-chip .cwd {
+      display: none;
+    }
+    .header.has-chip .shell .long {
+      display: none;
+    }
+    .header.has-chip .shell .short {
+      display: inline;
+    }
+  }
+  @container (max-width: 380px) {
+    .header.controls .split-btn,
+    .header.controls .cwd {
+      display: none;
+    }
+    .header.controls .shell {
+      flex-shrink: 1;
+    }
+    .header.controls .shell .long {
+      display: none;
+    }
+    .header.controls .shell .short {
+      display: inline;
     }
   }
   .shell.wsl {

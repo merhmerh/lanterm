@@ -41,6 +41,8 @@ export interface Settings {
   defaultShell: ShellKind;
   /** Sidebar width in px (dragged by its edge). */
   sidebarWidth: number;
+  /** Sidebar collapsed to a narrow icon rail. */
+  sidebarCollapsed: boolean;
 }
 
 export interface WindowBounds {

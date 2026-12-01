@@ -61,6 +61,10 @@
   <div class="app">
     <Sidebar />
     <main class="workspace">
+      {#if !store.ui.projects.find((p) => p.id === store.ui?.visibleProjectId)?.root}
+        <!-- No pane headers to act as the title bar: keep a draggable top strip. -->
+        <div class="titlebar drag"></div>
+      {/if}
       {#each store.ui.projects as p (p.id)}
         {#if store.awake[p.id]}
           {@const visible = p.id === store.ui.visibleProjectId}
@@ -99,6 +103,10 @@
   {#if store.settingsOpen}
     <Settings />
   {/if}
+  {#if store.confirm || store.settingsOpen}
+    <!-- While a dialog is open the top row stays a title bar (drag, window buttons) but its own buttons are blocked. -->
+    <div class="titlebar-cover drag" aria-hidden="true" onmousedown={(e) => e.preventDefault()}></div>
+  {/if}
   {#if store.confirm}
     {@const c = store.confirm}
     <ConfirmDialog
@@ -124,6 +132,26 @@
     position: relative;
     flex: 1;
     min-width: 0;
+  }
+  .titlebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--titlebar-h);
+    box-sizing: border-box;
+    z-index: 3;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .titlebar-cover {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--titlebar-h);
+    z-index: 49;
+    background: rgba(0, 0, 0, 0.45);
   }
   .project {
     position: absolute;

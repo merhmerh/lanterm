@@ -3,29 +3,21 @@
   import type { Project } from '@shared/types';
   import {
     addProject,
-    requestDeleteProject,
     moveProject,
     renameProject,
     scratchProject,
-    setProjectColor,
     showProject,
     sleepProject,
     store,
+    ui,
     userProjects,
   } from '../lib/store.svelte';
   import { allPanes } from '../lib/tree';
   import Icon from './Icon.svelte';
+  import Rail from './Rail.svelte';
+  import { projectMenuItems } from '../lib/projectMenu';
   import Menu, { type MenuItem } from './Menu.svelte';
 
-  const COLORS: { name: string; value: string | undefined }[] = [
-    { name: 'No color', value: undefined },
-    { name: 'Blue', value: '#3b8eea' },
-    { name: 'Green', value: '#23d18b' },
-    { name: 'Yellow', value: '#e5c07b' },
-    { name: 'Orange', value: '#d19a66' },
-    { name: 'Red', value: '#f14c4c' },
-    { name: 'Purple', value: '#c678dd' },
-  ];
 
   let menu = $state<{ x: number; y: number; anchor?: DOMRect; items: MenuItem[] } | null>(null);
   let menuFor = $state<string | null>(null);
@@ -44,6 +36,7 @@
   );
   let winW = $state(window.innerWidth);
   // Never let the sidebar take more than 40% of the window (saved width is kept for wider windows).
+  const collapsed = $derived(!!store.ui?.settings.sidebarCollapsed);
   const width = $derived(Math.max(160, Math.min(store.ui?.settings.sidebarWidth ?? 220, Math.round(winW * 0.4))));
 
   /** "Running" = shells alive. A woken project with no panes has nothing running. */
@@ -113,40 +106,18 @@
     e.stopPropagation();
     const btn = (e.currentTarget as HTMLElement).closest('.item')?.querySelector('.more') as HTMLElement | null;
     const r = (atPointer ? null : btn?.getBoundingClientRect()) ?? new DOMRect(e.clientX, e.clientY, 0, 0);
-    const last = projects.length - 1;
     menuFor = p.id;
     menu = {
       // Open to the right of the sidebar so it never covers the project list.
       x: atPointer ? e.clientX : r.right + 6,
       y: atPointer ? e.clientY : r.top - 4,
       anchor: atPointer ? undefined : r,
-      items: [
-        { label: 'Rename', action: () => (store.renamingProjectId = p.id) },
-        { label: 'Move up', disabled: index === 0, action: () => moveProject(p.id, index - 1) },
-        { label: 'Move down', disabled: index === last, action: () => moveProject(p.id, index + 1) },
-        {
-          label: 'Sleep now',
-          hint: 'closes shells',
-          disabled: !store.awake[p.id] || p.id === visibleId,
-          action: () => sleepProject(p.id),
-        },
-        { separator: true },
-        { header: 'Color' },
-        {
-          label: 'Color',
-          swatches: COLORS.map((c) => ({ name: c.name, value: c.value, selected: p.color === c.value, action: () => setProjectColor(p.id, c.value) })),
-        },
-        { separator: true },
-        {
-          label: 'Delete project…',
-          danger: true,
-          action: () => {
-            // Keep the row highlighted while the confirmation is open.
-            menuFor = p.id;
-            void requestDeleteProject(p, () => (menuFor = null));
-          },
-        },
-      ],
+      items: projectMenuItems(p, {
+        rename: () => (store.renamingProjectId = p.id),
+        // Keep the row highlighted while the confirmation is open.
+        deleteStart: () => (menuFor = p.id),
+        deleteEnd: () => (menuFor = null),
+      }),
     };
   }
 
@@ -181,7 +152,16 @@
 
 <svelte:window onresize={() => (winW = window.innerWidth)} />
 
+{#if collapsed}
+  <Rail />
+{:else}
 <aside class="sidebar" style:width="{width}px">
+  <div class="top drag">
+    <span class="brand" aria-hidden="true"><Icon name="terminal" size={14} /><span>myterm</span></span>
+    <button class="icon" class:active={store.settingsOpen} title="Settings" aria-label="Settings" onclick={() => (store.settingsOpen = true)}><Icon name="gear" /></button>
+    <button class="icon" title="Collapse sidebar" aria-label="Collapse sidebar" onclick={() => ui().settings.sidebarCollapsed = true}><Icon name="sidebar" /></button>
+  </div>
+
   {#if scratch}
     {@const on = running(scratch)}
     <div class="quick">
@@ -308,10 +288,8 @@
 
   <div class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize" onpointerdown={startResize}></div>
 
-  <div class="footer">
-    <button class="footer-btn" class:active={store.settingsOpen} onclick={() => (store.settingsOpen = true)}><Icon name="gear" /> Settings</button>
-  </div>
 </aside>
+{/if}
 
 {#if menu}
   <Menu
@@ -335,7 +313,7 @@
     min-height: 0;
   }
   .quick {
-    padding: 8px 8px 8px;
+    padding: 2px 8px 8px;
     border-bottom: 1px solid var(--border);
   }
   .quick-icon {
@@ -375,7 +353,7 @@
   }
   .resizer {
     position: absolute;
-    top: 0;
+    top: var(--titlebar-h);
     bottom: 0;
     right: -3px;
     width: 6px;
@@ -578,30 +556,31 @@
     line-height: 1.6;
     text-align: center;
   }
-  .footer {
+  .top {
     flex: none;
-    padding: 6px 8px;
-    border-top: 1px solid var(--border);
-  }
-  .footer-btn {
-    all: unset;
     box-sizing: border-box;
-    width: 100%;
+    height: var(--titlebar-h);
     display: flex;
     align-items: center;
-    gap: 9px;
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 6px;
-    color: var(--fg);
-    cursor: pointer;
+    gap: 2px;
+    padding: 0 6px 0 14px;
   }
-  .footer-btn:hover,
-  .footer-btn.active {
+  .brand {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .brand :global(svg) {
+    color: var(--accent);
+  }
+  .top .icon.active {
     background: var(--hover-bg);
-  }
-  .footer-btn:focus-visible {
-    outline: 1px solid var(--accent);
-    outline-offset: -1px;
+    color: var(--fg);
   }
 </style>

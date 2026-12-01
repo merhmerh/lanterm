@@ -22,6 +22,7 @@ function defaultSettings(): Settings {
     startWithWindows: true,
     defaultShell: defaultShell(),
     sidebarWidth: 220,
+    sidebarCollapsed: false,
   };
 }
 
@@ -129,6 +130,7 @@ export function validateState(raw: unknown): AppState | null {
       typeof s['sidebarWidth'] === 'number' && Number.isFinite(s['sidebarWidth'])
         ? Math.round(Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, s['sidebarWidth'])))
         : d.sidebarWidth,
+    sidebarCollapsed: typeof s['sidebarCollapsed'] === 'boolean' ? s['sidebarCollapsed'] : d.sidebarCollapsed,
   };
   const w = isObj(raw['window']) ? raw['window'] : {};
   const num = (k: string) => (typeof w[k] === 'number' && Number.isFinite(w[k]) ? Math.round(w[k] as number) : undefined);

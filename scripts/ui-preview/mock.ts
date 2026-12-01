@@ -23,7 +23,7 @@ const state: AppState = {
   version: 1,
   projects,
   visibleProjectId: n > 0 ? 'proj0' : 'scratch',
-  settings: { fontFamily: "'Cascadia Mono', Consolas, monospace", fontSize: 14, copyOnSelect: true, startWithWindows: false, defaultShell: ps, sidebarWidth: 220 },
+  settings: { fontFamily: "'Cascadia Mono', Consolas, monospace", fontSize: 14, copyOnSelect: true, startWithWindows: false, defaultShell: ps, sidebarWidth: 220, sidebarCollapsed: false },
   window: { width: 1200, height: 800, maximized: false },
 };
 const shells: ShellOption[] = [
@@ -56,3 +56,12 @@ const api: MytermApi = {
   clipboard: { readText: async () => '', writeText: () => {} },
 };
 (window as unknown as { myterm: MytermApi }).myterm = api;
+
+// Stand-in for the native window-controls overlay of the frameless Electron window.
+document.documentElement.style.setProperty('--wco-right', '138px');
+const wco = document.createElement('div');
+wco.setAttribute('aria-hidden', 'true');
+wco.style.cssText =
+  'position:fixed;top:0;right:0;width:138px;height:34px;z-index:1000;display:flex;background:#252526;color:#ccc;font:13px Segoe UI,sans-serif;pointer-events:none';
+wco.innerHTML = ['—', '☐', '✕'].map((c) => `<span style="flex:1;display:grid;place-items:center">${c}</span>`).join('');
+document.body.appendChild(wco);

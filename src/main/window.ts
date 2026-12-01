@@ -2,6 +2,10 @@ import { BrowserWindow, screen, shell, type Rectangle } from 'electron';
 import { join } from 'node:path';
 import type { WindowBounds } from '@shared/types';
 
+/** Must match --titlebar-h and --header-bg in the renderer's app.css. */
+const TITLEBAR_HEIGHT = 34;
+const TITLEBAR_BG = '#252526';
+
 function visibleOnSomeDisplay(b: Rectangle): boolean {
   return screen.getAllDisplays().some((d) => {
     const a = d.workArea;
@@ -36,6 +40,10 @@ export function createMainWindow(opts: WindowOptions): BrowserWindow {
     icon: opts.icon,
     backgroundColor: '#1e1e1e',
     autoHideMenuBar: true,
+    // Frameless: the app draws its own top row (sidebar header + pane headers act as the title
+    // bar); Windows keeps the native min/max/close buttons (incl. snap layouts) as an overlay.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: TITLEBAR_BG, symbolColor: '#cccccc', height: TITLEBAR_HEIGHT },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

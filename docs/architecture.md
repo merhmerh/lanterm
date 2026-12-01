@@ -46,7 +46,7 @@ interface AppState {
   version: 1;
   projects: Project[];
   visibleProjectId: string | null;
-  settings: { fontFamily: string; fontSize: number; copyOnSelect: boolean; startWithWindows: boolean; defaultShell: ShellKind; sidebarWidth: number };
+  settings: { fontFamily: string; fontSize: number; copyOnSelect: boolean; startWithWindows: boolean; defaultShell: ShellKind; sidebarWidth: number; sidebarCollapsed: boolean };
   window: { x?: number; y?: number; width: number; height: number; maximized: boolean };
 }
 ```
@@ -105,6 +105,7 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 ## Renderer
 
 - **Sidebar**: Quick shell row, pinned "+ New" header button, project list (scrolls on its own; filter box above 10 projects), status dot (running / 💤), project colour as a left bar, "…"/right-click menu (rename, move, sleep, colour swatches, delete). Width is draggable and saved (`settings.sidebarWidth`).
+- **Frameless window**: `titleBarStyle: 'hidden'` + `titleBarOverlay` (native min/max/close, snap layouts; height `--titlebar-h` = 34px, colour = `--header-bg`). The top row is app UI: the sidebar's top row (brand, Settings, collapse) and the headers of panes touching the top edge are drag regions (`.drag`, controls opt out); the top-right pane header pads by `--wco-right` (measured from `navigator.windowControlsOverlay`). With no panes, `App` shows a drag strip. The sidebar collapses to a 52px rail of project badges (`settings.sidebarCollapsed`).
 - **Dialogs**: one app-level `ConfirmDialog` (`store.confirm`) for destructive actions — deleting a project always asks; closing a pane asks only when `pty:busy` reports a running command, background job or child process. Destructive dialogs focus Cancel.
 - **SplitView**: recursive component over `PaneNode`, own lightweight divider drag (no library).
 - **Terminal registry** (`lib/terminals.ts`): one xterm.js `Terminal` per pane, owned outside Svelte components and keyed by pane id. Components (`TerminalHost`) only move the terminal's DOM element in/out, so restructuring the split tree never restarts a shell. Awake projects stay mounted with `display: none` when hidden.
