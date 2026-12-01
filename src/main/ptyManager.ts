@@ -129,6 +129,17 @@ export class PtyManager {
     this.sessions.get(paneId)?.proc.write('\x1b[24;6~');
   }
 
+  /**
+   * True when closing the pane would interrupt work: a command is running (OSC 133 C),
+   * background jobs exist, or the shell has child processes. Unknown counts as not busy.
+   */
+  busy(paneId: string): boolean {
+    const s = this.sessions.get(paneId);
+    if (!s) return false;
+    if (s.mark === 'C' || s.jobs > 0) return true;
+    return s.shell.type !== 'wsl' && this.processCount(paneId) > 1;
+  }
+
   /** Live processes in the pane's job (shell = 1). -1 when unknown. */
   processCount(paneId: string): number {
     const job = this.sessions.get(paneId)?.job;

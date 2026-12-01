@@ -14,6 +14,18 @@ interface Store {
   searchPaneId: string | null;
   settingsOpen: boolean;
   renamingProjectId: string | null;
+  /** The one open confirmation dialog (rendered by App). */
+  confirm: ConfirmRequest | null;
+}
+
+export interface ConfirmRequest {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  danger?: boolean;
+  onconfirm: () => void;
+  /** Called when the dialog closes either way. */
+  onclose?: () => void;
 }
 
 export const store: Store = $state({
@@ -24,7 +36,19 @@ export const store: Store = $state({
   searchPaneId: null,
   settingsOpen: false,
   renamingProjectId: null,
+  confirm: null,
 });
+
+export function askConfirm(req: ConfirmRequest): void {
+  store.confirm?.onclose?.();
+  store.confirm = req;
+}
+
+export function closeConfirm(): void {
+  const c = store.confirm;
+  store.confirm = null;
+  c?.onclose?.();
+}
 
 export function ui(): UiState {
   if (!store.ui) throw new Error('state not loaded');
@@ -157,6 +181,38 @@ export function closePane(project: Project, paneId: string): void {
   delete store.exited[paneId];
   if (store.searchPaneId === paneId) store.searchPaneId = null;
   removePane(project, paneId);
+}
+
+/** Closes a pane, asking first if a command is still running in it. */
+export async function requestClosePane(project: Project, paneId: string): Promise<void> {
+  if (!store.exited[paneId] && (await window.myterm.pty.busy([paneId]))) {
+    askConfirm({
+      title: 'Close this terminal?',
+      message: 'A command is still running in this pane. Closing it will stop the command.',
+      confirmLabel: 'Close terminal',
+      danger: true,
+      onconfirm: () => closePane(project, paneId),
+    });
+  } else closePane(project, paneId);
+}
+
+/** Deletes a project after confirmation (always asked: it removes a saved layout). */
+export async function requestDeleteProject(project: Project, onclose?: () => void): Promise<void> {
+  const panes = allPanes(project.root);
+  const running = store.awake[project.id] ? panes.length : 0;
+  const busy = running > 0 && (await window.myterm.pty.busy(panes.map((p) => p.id)));
+  askConfirm({
+    title: `Delete “${project.name}”?`,
+    message: busy
+      ? 'A command is still running in this project. Its terminals will be closed and the layout removed. This can’t be undone.'
+      : running
+        ? `Its ${running} terminal${running === 1 ? '' : 's'} will be closed and the layout removed. This can’t be undone.`
+        : 'Its saved layout will be removed. This can’t be undone.',
+    confirmLabel: 'Delete project',
+    danger: true,
+    onconfirm: () => deleteProject(project.id),
+    onclose,
+  });
 }
 
 export function openFirstPane(project: Project, shell: ShellKind): void {

@@ -1,15 +1,63 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { sameShell, shellLabel } from '@shared/types';
-  import { store, ui } from '../lib/store.svelte';
+  import { askConfirm, store, ui } from '../lib/store.svelte';
+  import { allPanes } from '../lib/tree';
   import Icon from './Icon.svelte';
 
-  const FONTS = ["'Cascadia Mono', Consolas, 'Courier New', monospace", "'Cascadia Code'", 'Consolas', "'JetBrains Mono'", "'Fira Code'", "'Courier New'", "'Lucida Console'"];
+  // Plain font names in the UI; the CSS font stack is built here.
+  const FONTS = ['Cascadia Mono', 'Cascadia Code', 'Consolas', 'JetBrains Mono', 'Fira Code', 'Courier New', 'Lucida Console'];
+  const stackFor = (name: string) => `'${name.replace(/'/g, '')}', Consolas, 'Courier New', monospace`;
+  /** First family of a CSS font stack, unquoted. */
+  const primaryFont = (stack: string) => (stack.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '');
 
   const s = $derived(ui().settings);
-  let fontInput = $state(ui().settings.fontFamily);
+  const current = $derived(primaryFont(s.fontFamily));
+  let other = $state(!FONTS.includes(primaryFont(ui().settings.fontFamily)));
+  let otherInput = $state(FONTS.includes(primaryFont(ui().settings.fontFamily)) ? '' : primaryFont(ui().settings.fontFamily));
+  let dialog: HTMLDivElement;
 
   function close() {
     store.settingsOpen = false;
+  }
+
+  async function quit() {
+    const ids = ui().projects.filter((p) => store.awake[p.id]).flatMap((p) => allPanes(p.root).map((x) => x.id));
+    if (ids.length && (await window.myterm.pty.busy(ids))) {
+      askConfirm({
+        title: 'Quit myterm?',
+        message: 'Commands are still running in some terminals. Quitting will stop them. Your layout is saved either way.',
+        confirmLabel: 'Quit',
+        danger: true,
+        onconfirm: () => window.myterm.app.quit(),
+      });
+    } else window.myterm.app.quit();
+  }
+
+  function pickFont(v: string) {
+    if (v === '__other') {
+      other = true;
+      return;
+    }
+    other = false;
+    s.fontFamily = stackFor(v);
+  }
+
+  onMount(() => {
+    const restore = document.activeElement as HTMLElement | null;
+    dialog.querySelector<HTMLElement>('#font-select')?.focus();
+    return () => restore?.focus?.();
+  });
+
+  function onKey(e: KeyboardEvent) {
+    if (store.confirm) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'Tab') {
+      const list = [...dialog.querySelectorAll<HTMLElement>('button, input, select')].filter((el) => !el.hasAttribute('disabled'));
+      const i = list.indexOf(document.activeElement as HTMLElement);
+      e.preventDefault();
+      list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus();
+    }
   }
 
   function setSize(n: number) {
@@ -19,28 +67,33 @@
   const defaultShellIndex = $derived(store.shells.findIndex((o) => sameShell(o.shell, s.defaultShell)));
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && close()} />
+<svelte:window onkeydown={onKey} />
 
 <div class="backdrop" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
-  <div class="dialog" role="dialog" aria-label="Settings">
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Settings" bind:this={dialog}>
     <div class="head">
       <h2>Settings</h2>
       <button class="icon" title="Close" onclick={close}><Icon name="close" /></button>
     </div>
 
-    <label class="field">
-      <span>Font</span>
-      <input
-        list="myterm-fonts"
-        bind:value={fontInput}
-        onchange={() => {
-          if (fontInput.trim()) s.fontFamily = fontInput.trim();
-        }}
-      />
-      <datalist id="myterm-fonts">
-        {#each FONTS as f (f)}<option value={f}></option>{/each}
-      </datalist>
-    </label>
+    <div class="field">
+      <label for="font-select">Font</label>
+      <select id="font-select" value={other ? '__other' : current} onchange={(e) => pickFont(e.currentTarget.value)}>
+        {#each FONTS as f (f)}<option value={f}>{f}</option>{/each}
+        <option value="__other">Other installed font…</option>
+      </select>
+      {#if other}
+        <input
+          placeholder="Font name, e.g. Hack"
+          aria-label="Other font name"
+          bind:value={otherInput}
+          onchange={() => {
+            if (otherInput.trim()) s.fontFamily = stackFor(otherInput.trim());
+          }}
+        />
+      {/if}
+      <div class="sample" style:font-family={s.fontFamily}>PS C:\&gt; echo "0O 1lI {'{}'} =&gt;"</div>
+    </div>
 
     <div class="field">
       <span>Font size</span>
@@ -80,7 +133,7 @@
     </p>
 
     <div class="actions">
-      <button class="text danger" onclick={() => window.myterm.app.quit()}>Quit myterm</button>
+      <button class="text danger" onclick={quit}>Quit myterm</button>
       <button class="primary" onclick={close}>Done</button>
     </div>
   </div>
@@ -99,7 +152,10 @@
   .dialog {
     width: 420px;
     max-width: calc(100vw - 32px);
-    padding: 16px 18px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 0 18px;
     background: var(--menu-bg);
     border: 1px solid var(--border-strong);
     border-radius: 8px;
@@ -109,6 +165,11 @@
     gap: 14px;
   }
   .head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 16px 0 4px;
+    background: var(--menu-bg);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -123,6 +184,15 @@
     flex-direction: column;
     gap: 5px;
   }
+  .sample {
+    padding: 6px 8px;
+    border-radius: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--fg);
+  }
+  .field > label,
   .field > span {
     color: var(--muted);
     font-size: 12px;
@@ -162,6 +232,12 @@
     line-height: 1.5;
   }
   .actions {
+    position: sticky;
+    bottom: 0;
+    padding: 8px 0 16px;
+    background: var(--menu-bg);
+    /* Hints that content continues above when the dialog scrolls in short windows. */
+    box-shadow: 0 -10px 12px -8px rgba(0, 0, 0, 0.6);
     display: flex;
     justify-content: space-between;
   }

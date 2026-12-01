@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import type { AppState, PaneNode, Project, Settings, ShellKind, UiState, WindowBounds } from '@shared/types';
 
 const SAVE_DEBOUNCE_MS = 500;
+const SIDEBAR_MIN = 160;
+const SIDEBAR_MAX = 480;
 
 function newId(): string {
   return crypto.randomUUID();
@@ -19,6 +21,7 @@ function defaultSettings(): Settings {
     copyOnSelect: true,
     startWithWindows: true,
     defaultShell: defaultShell(),
+    sidebarWidth: 220,
   };
 }
 
@@ -122,6 +125,10 @@ export function validateState(raw: unknown): AppState | null {
     copyOnSelect: typeof s['copyOnSelect'] === 'boolean' ? s['copyOnSelect'] : d.copyOnSelect,
     startWithWindows: typeof s['startWithWindows'] === 'boolean' ? s['startWithWindows'] : d.startWithWindows,
     defaultShell: validShell(s['defaultShell']) ?? d.defaultShell,
+    sidebarWidth:
+      typeof s['sidebarWidth'] === 'number' && Number.isFinite(s['sidebarWidth'])
+        ? Math.round(Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, s['sidebarWidth'])))
+        : d.sidebarWidth,
   };
   const w = isObj(raw['window']) ? raw['window'] : {};
   const num = (k: string) => (typeof w[k] === 'number' && Number.isFinite(w[k]) ? Math.round(w[k] as number) : undefined);

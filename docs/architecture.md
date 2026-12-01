@@ -46,7 +46,7 @@ interface AppState {
   version: 1;
   projects: Project[];
   visibleProjectId: string | null;
-  settings: { fontFamily: string; fontSize: number; startWithWindows: boolean; defaultShell: ShellKind };
+  settings: { fontFamily: string; fontSize: number; copyOnSelect: boolean; startWithWindows: boolean; defaultShell: ShellKind; sidebarWidth: number };
   window: { x?: number; y?: number; width: number; height: number; maximized: boolean };
 }
 ```
@@ -104,7 +104,8 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 
 ## Renderer
 
-- **Sidebar**: project list, status dot (running / 💤), add/rename/delete/reorder.
+- **Sidebar**: Quick shell row, pinned "+ New" header button, project list (scrolls on its own; filter box above 10 projects), status dot (running / 💤), project colour as a left bar, "…"/right-click menu (rename, move, sleep, colour swatches, delete). Width is draggable and saved (`settings.sidebarWidth`).
+- **Dialogs**: one app-level `ConfirmDialog` (`store.confirm`) for destructive actions — deleting a project always asks; closing a pane asks only when `pty:busy` reports a running command, background job or child process. Destructive dialogs focus Cancel.
 - **SplitView**: recursive component over `PaneNode`, own lightweight divider drag (no library).
 - **Terminal registry** (`lib/terminals.ts`): one xterm.js `Terminal` per pane, owned outside Svelte components and keyed by pane id. Components (`TerminalHost`) only move the terminal's DOM element in/out, so restructuring the split tree never restarts a shell. Awake projects stay mounted with `display: none` when hidden.
   - Addons: fit, search, web-links, serialize (for optional sleep snapshots), webgl.
@@ -114,7 +115,9 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 
 ## IPC surface (keep small)
 
-Renderer → main: `state:get`, `state:save(uiState)`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `shells:list` (incl. WSL distros, docker-desktop hidden), `app:quit`.
+Renderer → main: `state:get`, `state:save(uiState)`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `pty:busy(paneIds)`, `shells:list` (incl. WSL distros, docker-desktop hidden), `app:quit`.
+
+UI preview without Electron: `npx vite build --config scripts/ui-preview/vite.config.mjs` builds the renderer with a mocked `window.myterm` into `.tmp/ui-preview`; serve it statically and open `/?n=14` (`n` = project count, `busy` = panes report busy).
 
 Clipboard goes through main (`clipboard:read`, `clipboard:write`) — no browser permission/focus issues. Paste: if the text has newlines and `pty:pasteMode` says the pane is PowerShell at its prompt (OSC 133 A/B) with myterm's paste chord bound (`OSC 1337;myterm-paste=psreadline`), the renderer sends `pty:pasteNative`, which writes Ctrl+Shift+F12 (`ESC[24;6~`); `myterm.ps1` binds that chord to PSReadLine `Paste`, which inserts the clipboard as one editable command. Otherwise `term.paste()` (bracketed paste when the app enabled it).
 

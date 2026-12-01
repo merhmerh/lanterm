@@ -39,6 +39,8 @@ export interface Settings {
   copyOnSelect: boolean;
   startWithWindows: boolean;
   defaultShell: ShellKind;
+  /** Sidebar width in px (dragged by its edge). */
+  sidebarWidth: number;
 }
 
 export interface WindowBounds {
@@ -93,6 +95,8 @@ export interface MytermApi {
     pasteMode(paneId: string): Promise<'native' | 'text'>;
     /** Ask the shell to paste natively (only after pasteMode returned 'native'). */
     pasteNative(paneId: string): void;
+    /** Whether any of these panes is running a command / child processes (close would interrupt it). */
+    busy(paneIds: string[]): Promise<boolean>;
     onData(cb: (paneId: string, chunk: string) => void): () => void;
     onExit(cb: (paneId: string, code: number) => void): () => void;
   };
@@ -127,6 +131,7 @@ export const IPC = {
   appQuit: 'app:quit',
   ptyPasteMode: 'pty:pasteMode',
   ptyPasteNative: 'pty:pasteNative',
+  ptyBusy: 'pty:busy',
   clipboardRead: 'clipboard:read',
   clipboardWrite: 'clipboard:write',
 } as const;

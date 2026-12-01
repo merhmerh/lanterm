@@ -108,6 +108,7 @@ function registerIpc(): void {
   ipcMain.on(IPC.ptyKill, (_e, paneId: string) => ptys.kill(paneId));
   ipcMain.on(IPC.appQuit, quit);
   ipcMain.handle(IPC.ptyPasteMode, (_e, paneId: string) => ptys.pasteMode(paneId));
+  ipcMain.handle(IPC.ptyBusy, (_e, paneIds: string[]) => paneIds.some((id) => ptys.busy(id)));
   ipcMain.on(IPC.ptyPasteNative, (_e, paneId: string) => ptys.pasteNative(paneId));
   ipcMain.handle(IPC.clipboardRead, () => clipboard.readText());
   ipcMain.on(IPC.clipboardWrite, (_e, text: string) => clipboard.writeText(text));

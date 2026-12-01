@@ -110,3 +110,20 @@ button.primary:hover {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+button.danger-solid {
+  all: unset;
+  padding: 5px 14px;
+  border-radius: 4px;
+  background: #c4302b;
+  color: #fff;
+  cursor: pointer;
+}
+button.danger-solid:hover {
+  background: #d83b36;
+}
+button.danger-solid:focus-visible,
+button.primary:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}

@@ -6,7 +6,9 @@
   let { node, project, visible }: { node: PaneNode; project: Project; visible: boolean } = $props();
   let container = $state<HTMLDivElement>();
 
-  const MIN = 0.05;
+  // Smallest pane a drag may produce, in px (keeps the pane header's buttons usable).
+  const MIN_W = 160;
+  const MIN_H = 90;
 
   function startDrag(e: PointerEvent, i: number) {
     if (node.kind !== 'split' || !container) return;
@@ -18,12 +20,15 @@
     const start = split.dir === 'row' ? e.clientX : e.clientY;
     const a0 = split.sizes[i]!;
     const b0 = split.sizes[i + 1]!;
+    const min = Math.max(0.02, (split.dir === 'row' ? MIN_W : MIN_H) / total);
     document.body.classList.add(split.dir === 'row' ? 'resizing-col' : 'resizing-row');
 
     const move = (ev: PointerEvent) => {
       const pos = split.dir === 'row' ? ev.clientX : ev.clientY;
       let d = (pos - start) / total;
-      d = Math.max(MIN - a0, Math.min(b0 - MIN, d));
+      const lo = min - a0;
+      const hi = b0 - min;
+      d = lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, d));
       split.sizes[i] = a0 + d;
       split.sizes[i + 1] = b0 - d;
     };

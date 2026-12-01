@@ -1,0 +1,58 @@
+// Browser-only stand-in for the Electron preload API so the renderer UI can be previewed and
+// reviewed in a normal browser. Not part of the app build. ?n=<count> sets how many projects.
+import type { AppState, MytermApi, ShellOption } from '@shared/types';
+
+const n = Number(new URLSearchParams(location.search).get('n') ?? 3);
+const names = ['My project', 'myterm', 'api-server', 'website', 'infra', 'notes', 'scratch-ml', 'dotfiles', 'blog', 'mobile-app', 'data-pipeline', 'experiments', 'docs', 'game', 'billing'];
+let seq = 0;
+const leaf = (shell: AppState['settings']['defaultShell'], cwd: string) => {
+  const id = `p${++seq}`;
+  return { pane: { id, shell, cwd }, node: { kind: 'leaf' as const, id: `n${seq}`, pane: { id, shell, cwd } } };
+};
+const ps = { type: 'powershell', exe: 'pwsh' } as const;
+const wsl = { type: 'wsl', distro: 'Ubuntu' } as const;
+const projects: AppState['projects'] = [{ id: 'scratch', name: 'Quick shell', scratch: true, root: null, activePaneId: null }];
+for (let i = 0; i < n; i++) {
+  const a = leaf(ps, 'C:\\Users\\arvin\\' + (names[i] ?? `proj${i}`));
+  if (i === 0) {
+    const b = leaf(wsl, '/home/arvin/' + names[i]);
+    projects.push({ id: `proj${i}`, name: names[i]!, root: { kind: 'split', id: 's0', dir: 'row', sizes: [0.5, 0.5], children: [a.node, b.node] }, activePaneId: a.pane.id });
+  } else projects.push({ id: `proj${i}`, name: names[i] ?? `Project ${i + 1}`, color: i === 2 ? '#c678dd' : undefined, root: a.node, activePaneId: a.pane.id });
+}
+const state: AppState = {
+  version: 1,
+  projects,
+  visibleProjectId: n > 0 ? 'proj0' : 'scratch',
+  settings: { fontFamily: "'Cascadia Mono', Consolas, monospace", fontSize: 14, copyOnSelect: true, startWithWindows: false, defaultShell: ps, sidebarWidth: 220 },
+  window: { width: 1200, height: 800, maximized: false },
+};
+const shells: ShellOption[] = [
+  { label: 'PowerShell 7', shell: ps },
+  { label: 'Windows PowerShell', shell: { type: 'powershell', exe: 'powershell' } },
+  { label: 'Command Prompt', shell: { type: 'cmd' } },
+  { label: 'WSL: Ubuntu', shell: wsl },
+];
+const dataCbs: ((id: string, d: string) => void)[] = [];
+const emit = (id: string, d: string) => dataCbs.forEach((cb) => cb(id, d));
+const prompt = '\x1b[32m❯\x1b[0m ';
+const api: MytermApi = {
+  state: { get: async () => structuredClone(state), save: () => {} },
+  shells: { list: async () => shells },
+  pty: {
+    spawn: async (id) => void setTimeout(() => emit(id, 'Mock shell (UI preview)\r\n' + prompt), 50),
+    write: (id, d) => emit(id, d === '\r' ? '\r\n' + prompt : d === '\x7f' ? '\b \b' : d),
+    resize: () => {},
+    kill: () => {},
+    pasteMode: async () => 'text',
+    pasteNative: () => {},
+    // ?busy=1 makes every pane look busy so the close confirmation can be reviewed.
+    busy: async () => new URLSearchParams(location.search).has('busy'),
+    onData: (cb) => (dataCbs.push(cb), () => {}),
+    onExit: () => () => {},
+  },
+  pane: { onCwd: () => () => {} },
+  project: { onSlept: () => () => {} },
+  app: { quit: () => {} },
+  clipboard: { readText: async () => '', writeText: () => {} },
+};
+(window as unknown as { myterm: MytermApi }).myterm = api;

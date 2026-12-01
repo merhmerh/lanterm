@@ -22,6 +22,7 @@ const api: MytermApi = {
     kill: (paneId) => ipcRenderer.send(IPC.ptyKill, paneId),
     pasteMode: (paneId) => ipcRenderer.invoke(IPC.ptyPasteMode, paneId),
     pasteNative: (paneId) => ipcRenderer.send(IPC.ptyPasteNative, paneId),
+    busy: (paneIds) => ipcRenderer.invoke(IPC.ptyBusy, paneIds),
     onData: (cb) => listen<[string, string]>(IPC.ptyData, cb),
     onExit: (cb) => listen<[string, number]>(IPC.ptyExit, cb),
   },
