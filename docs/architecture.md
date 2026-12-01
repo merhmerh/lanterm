@@ -96,6 +96,14 @@ cmd has no pre-exec hook, so it never emits `133;C`; for cmd the idle monitor re
 ### IdleMonitor
 Every 60 s, for each non-visible running project, sleep it if all panes satisfy: at prompt, job count 0, no Windows child processes (Job Object process count = 1; skipped for WSL panes, whose children are invisible to Windows), and last output > 10 min ago. Unknown = busy (e.g. no integration mark seen yet). Sleep = kill ptys, keep layout + cwd, notify renderer (`project:slept`). The renderer keeps the last 1000 lines (serialize addon) and replays them above the fresh prompt on wake. `LANTERM_IDLE_MS` / `LANTERM_IDLE_CHECK_MS` env vars shorten the timings for tests.
 
+### Updater (`updater.ts`)
+electron-updater, GitHub provider (`publish` in `electron-builder.yml` → `app-update.yml` in resources), loaded lazily with `require` on the first check so it costs nothing at startup. Installed builds only (`LANTERM_DATA_DIR` copies opt in with `LANTERM_UPDATES=1`).
+- Check: `update:check` from Settings, or 15 s after start and every 6 h while `settings.autoUpdate`. `autoDownload` on, `autoInstallOnAppQuit` **off**.
+- On `update-downloaded`, `update-pending.json` in userData records `{ version, file }` (the cached installer).
+- Next launch (`takePendingUpdate` before the main window is created): show a 340×116 frameless "Updating…" window (inline HTML, user's colours), mark the file `attempted`, spawn the installer with `--updated /S --force-run` (what `quitAndInstall(true, true)` does). The NSIS installer closes running Lanterm (that closes the splash → `app.exit`), installs silently and starts the new version. If we're still alive after 30 s, the install failed: clear the marker and start normally. A marker that is `attempted`, already at the current version or whose file is gone is dropped.
+- **Restart now** (`update:install`, sidebar button, tray item): flush state, kill ptys, destroy window/tray, same splash + installer path (relaunches the old version if it fails).
+- Status goes to the renderer as `update:status` (`UpdateStatus` in `shared/types.ts`); `lib/updates.svelte.ts` holds it.
+
 ### Window / tray
 - Show window ASAP (`ready-to-show`), then spawn visible project's shells.
 - ✕ → `hide()`. Tray: Show / Quit. Quit flushes state and kills all ptys.
@@ -120,17 +128,18 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 
 ## IPC surface (keep small)
 
-Renderer → main: `state:get`, `state:save(uiState)`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `pty:busy(paneIds)`, `shells:list` (incl. WSL distros, docker-desktop hidden), `app:quit`.
+Renderer → main: `state:get`, `state:save(uiState)`, `update:get`, `update:check`, `update:install`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `pty:busy(paneIds)`, `shells:list` (incl. WSL distros, docker-desktop hidden), `app:quit`.
 
 UI preview without Electron: `pnpm exec vite build --config scripts/ui-preview/vite.config.mjs` builds the renderer with a mocked `window.lanterm` into `.tmp/ui-preview`; serve it statically and open `/?n=14` (`n` = project count, `busy` = panes report busy).
 
 Clipboard goes through main (`clipboard:read`, `clipboard:write`) — no browser permission/focus issues. Paste: if the text has newlines and `pty:pasteMode` says the pane is PowerShell at its prompt (OSC 133 A/B) with Lanterm's paste chord bound (`OSC 1337;lanterm-paste=psreadline`), the renderer sends `pty:pasteNative`, which writes Ctrl+Shift+F12 (`ESC[24;6~`); `lanterm.ps1` binds that chord to PSReadLine `Paste`, which inserts the clipboard as one editable command. Otherwise `term.paste()` (bracketed paste when the app enabled it).
 
-Main → renderer: `pty:data(paneId, chunk)`, `pty:exit(paneId, code)`, `pane:cwd(paneId, cwd)`, `project:slept(projectId)`.
+Main → renderer: `pty:data(paneId, chunk)`, `pty:exit(paneId, code)`, `pane:cwd(paneId, cwd)`, `project:slept(projectId)`, `update:status(status)`.
 
 Channel names and the `window.lanterm` API type live in `src/shared/types.ts`.
 
 ## Packaging
-- electron-builder, NSIS installer, x64.
+- electron-builder, NSIS installer, x64. Asset name `Lanterm-Setup-<version>.exe` (no spaces — GitHub rewrites them, breaking `latest.yml`).
+- **Releases**: `pnpm release <patch|minor|major|x.y.z>` (`scripts/release.mjs`) bumps `package.json` on a clean, pushed `main`, commits, tags `vX.Y.Z` and pushes. `.github/workflows/release.yml` (windows-latest) checks tag = version, typechecks, builds, creates a **draft** release with generated notes, uploads the installer + `.blockmap` + `latest.yml` (`electron-builder --publish always`, `releaseType: draft`), then publishes it — clients never see a release without `latest.yml`. `.github/workflows/ci.yml` typechecks and builds on every push/PR. `pnpm dist` never publishes.
 - `conpty.dll` + `OpenConsole.exe` ship inside node-pty ≥ 1.1 (`prebuilds/win32-x64/conpty/`), so no separate download. node-pty must be `asarUnpack`ed.
 - Renderer bundled to a single JS/CSS file; no runtime fetches.

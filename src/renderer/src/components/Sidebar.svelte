@@ -15,6 +15,7 @@
   import { allPanes } from '../lib/tree';
   import Icon from './Icon.svelte';
   import { tip } from '../lib/tooltip';
+  import { restartToUpdate, updates } from '../lib/updates.svelte';
   import Rail from './Rail.svelte';
   import AppMark from './AppMark.svelte';
   import { projectMenuItems } from '../lib/projectMenu';
@@ -155,6 +156,7 @@
 <aside class="sidebar" style:width="{width}px">
   <div class="top drag">
     <span class="brand" aria-hidden="true"><AppMark size={16} /><span>Lanterm</span></span>
+    {#if updates.status.state === 'ready'}<button class="icon update" {@attach tip(`Lanterm ${updates.status.version} is ready. Click to restart and update now, or it installs next time Lanterm starts.`)} aria-label="Restart to update" onclick={restartToUpdate}><Icon name="update" /></button>{/if}
     <button class="icon" class:active={store.settingsOpen} {@attach tip('Settings')} aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}><Icon name="gear" /></button>
     <button class="icon" {@attach tip('Collapse sidebar')} aria-label="Collapse sidebar" onclick={() => ui().settings.sidebarCollapsed = true}><Icon name="sidebar" /></button>
   </div>
@@ -521,6 +523,9 @@
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
+  }
+  .top .icon.update {
+    color: var(--accent);
   }
   .top .icon.active {
     background: var(--hover-bg);

@@ -20,6 +20,7 @@ const MAP = {
   sidebarOpen: 'panel-left-open',
   check: 'check',
   minus: 'minus',
+  update: 'circle-arrow-down',
 };
 
 // Pixel-hinted 16px redraws of the Lucide icons whose straight lines blur when Lucide's 24px grid is

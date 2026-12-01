@@ -2,8 +2,8 @@
   // Settings page: covers the terminal area (the sidebar stays usable). Changes apply live.
   import { onMount } from 'svelte';
   import { sameShell, shellLabel } from '@shared/types';
-  import { askConfirm, store, ui } from '../lib/store.svelte';
-  import { allPanes } from '../lib/tree';
+  import { store, ui } from '../lib/store.svelte';
+  import { confirmStopShells, restartToUpdate, updates } from '../lib/updates.svelte';
   import { monospaceFonts } from '../lib/fonts';
   import Icon from './Icon.svelte';
   import NumberInput from './NumberInput.svelte';
@@ -48,18 +48,29 @@
     store.settingsOpen = false;
   }
 
-  async function quit() {
-    const ids = ui().projects.filter((p) => store.awake[p.id]).flatMap((p) => allPanes(p.root).map((x) => x.id));
-    if (ids.length && (await window.lanterm.pty.busy(ids))) {
-      askConfirm({
-        title: 'Quit Lanterm?',
-        message: 'Commands are still running in some terminals. Quitting will stop them. Your layout is saved either way.',
-        confirmLabel: 'Quit',
-        danger: true,
-        onconfirm: () => window.lanterm.app.quit(),
-      });
-    } else window.lanterm.app.quit();
+  function quit() {
+    void confirmStopShells('Quit Lanterm?', 'Quit', () => window.lanterm.app.quit());
   }
+
+  const u = $derived(updates.status);
+  const updateText = $derived.by(() => {
+    switch (u.state) {
+      case 'unsupported':
+        return 'Updates work in the installed app only.';
+      case 'idle':
+        return 'Not checked yet.';
+      case 'checking':
+        return 'Checking for updates…';
+      case 'none':
+        return `Up to date · checked ${new Date(u.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      case 'downloading':
+        return `Downloading ${u.version}… ${u.percent}%`;
+      case 'ready':
+        return `${u.version} is downloaded. It installs the next time Lanterm starts.`;
+      case 'error':
+        return u.message;
+    }
+  });
 
   onMount(() => {
     page.querySelector<HTMLElement>('#font-select')?.focus();
@@ -147,6 +158,27 @@
         <div class="row">
           <label for="start-with-windows">Start with Windows</label>
           <Switch id="start-with-windows" label="Start with Windows" checked={s.startWithWindows} onchange={(v) => (s.startWithWindows = v)} />
+        </div>
+      </div>
+
+      <h2>Updates</h2>
+      <div class="card">
+        <div class="row">
+          <div class="stack">
+            <span>Lanterm {updates.version}</span>
+            <span class="note" class:error={u.state === 'error'} role="status">{updateText}</span>
+          </div>
+          {#if u.state === 'ready'}
+            <button class="primary" onclick={restartToUpdate}>Restart now</button>
+          {:else if u.state !== 'unsupported'}
+            <button class="text" disabled={u.state === 'checking' || u.state === 'downloading'} onclick={() => window.lanterm.update.check()}
+              >Check for updates</button
+            >
+          {/if}
+        </div>
+        <div class="row">
+          <label for="auto-update">Download updates automatically</label>
+          <Switch id="auto-update" label="Download updates automatically" checked={s.autoUpdate} onchange={(v) => (s.autoUpdate = v)} />
         </div>
       </div>
 
@@ -279,6 +311,19 @@
   }
   .ps {
     color: #6fbf73;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .note.error {
+    color: #e5484d;
   }
   .footer {
     margin-top: 24px;

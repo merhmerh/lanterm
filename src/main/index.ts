@@ -6,6 +6,8 @@ import { migrateLegacyData } from './legacyData';
 import { PtyManager } from './ptyManager';
 import { listShells } from './shells';
 import { StateStore } from './stateStore';
+import { runInstaller, takePendingUpdate, Updater } from './updater';
+import { THEME_DEFAULTS } from '@shared/theme';
 import { applyWindowColors, createMainWindow } from './window';
 
 const isDev = !app.isPackaged;
@@ -29,6 +31,11 @@ function send(channel: string, ...args: unknown[]): void {
   if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
 }
 
+const updater = new Updater((status) => {
+  send(IPC.updateStatus, status);
+  updateTrayMenu();
+});
+
 const ptys = new PtyManager({
   data: (paneId, chunk) => send(IPC.ptyData, paneId, chunk),
   exit: (paneId, code) => send(IPC.ptyExit, paneId, code),
@@ -50,6 +57,31 @@ function quit(): void {
   app.quit();
 }
 
+function splashColors(): { bg: string; fg: string; accent: string } {
+  const c = store.get().settings.colors;
+  return {
+    bg: c.background ?? THEME_DEFAULTS.background,
+    fg: c.text ?? THEME_DEFAULTS.text,
+    accent: c.accent ?? THEME_DEFAULTS.accent,
+  };
+}
+
+/** "Restart now": save, stop shells (the renderer asked first if any were busy), then install. */
+function installUpdate(): void {
+  const pending = updater.pending();
+  if (!pending || quitting) return;
+  quitting = true;
+  store.flush();
+  ptys.killAll();
+  win?.destroy();
+  tray?.destroy();
+  // Only returns if the installer didn't run: come back as we were.
+  void runInstaller(pending, splashColors()).then(() => {
+    app.relaunch();
+    app.exit(0);
+  });
+}
+
 function applyLoginItem(enabled: boolean): void {
   // Only the installed app registers itself; a dev build would register electron.exe.
   if (!app.isPackaged) return;
@@ -60,14 +92,23 @@ function createTray(): void {
   const icon = nativeImage.createFromPath(resource('tray.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
   tray.setToolTip('Lanterm');
+  updateTrayMenu();
+  tray.on('click', showWindow);
+}
+
+function updateTrayMenu(): void {
+  if (!tray) return;
+  const status = updater.get();
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Show Lanterm', click: showWindow },
+      ...(status.state === 'ready'
+        ? [{ label: `Restart to update (${status.version})`, click: installUpdate }]
+        : []),
       { type: 'separator' },
       { label: 'Quit', click: quit },
     ]),
   );
-  tray.on('click', showWindow);
 }
 
 function createWindow(): void {
@@ -96,6 +137,14 @@ function createWindow(): void {
 
 function registerIpc(): void {
   let lastLoginItem: boolean | null = null;
+  let lastAutoUpdate: boolean | null = null;
+  const applyAutoUpdate = () => {
+    const enabled = store.get().settings.autoUpdate;
+    if (enabled === lastAutoUpdate) return;
+    lastAutoUpdate = enabled;
+    updater.setAutomatic(enabled);
+  };
+  applyAutoUpdate();
   let lastColors = JSON.stringify(store.get().settings.colors);
   ipcMain.handle(IPC.stateGet, () => store.get());
   ipcMain.on(IPC.stateSave, (_e, ui: UiState) => {
@@ -105,6 +154,7 @@ function registerIpc(): void {
       lastLoginItem = enabled;
       applyLoginItem(enabled);
     }
+    applyAutoUpdate();
     const colors = store.get().settings.colors;
     const key = JSON.stringify(colors);
     if (key !== lastColors) {
@@ -118,6 +168,9 @@ function registerIpc(): void {
   ipcMain.on(IPC.ptyResize, (_e, paneId: string, cols: number, rows: number) => ptys.resize(paneId, cols, rows));
   ipcMain.on(IPC.ptyKill, (_e, paneId: string) => ptys.kill(paneId));
   ipcMain.on(IPC.appQuit, quit);
+  ipcMain.handle(IPC.updateGet, () => ({ version: app.getVersion(), status: updater.get() }));
+  ipcMain.on(IPC.updateCheck, () => updater.check());
+  ipcMain.on(IPC.updateInstall, installUpdate);
   ipcMain.handle(IPC.ptyPasteMode, (_e, paneId: string) => ptys.pasteMode(paneId));
   ipcMain.handle(IPC.ptyBusy, (_e, paneIds: string[]) => paneIds.some((id) => ptys.busy(id)));
   ipcMain.on(IPC.ptyPasteNative, (_e, paneId: string) => ptys.pasteNative(paneId));
@@ -135,9 +188,13 @@ if (!app.requestSingleInstanceLock()) {
   Menu.setApplicationMenu(null);
   app.setAppUserModelId('dev.lanterm.app');
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     if (!dataDirOverride) migrateLegacyData(app.getPath('appData'), app.getPath('userData'));
     store = new StateStore(app.getPath('userData'));
+    // An update downloaded last session installs now, behind a small "Updating…" window.
+    // On success the installer closes us and starts the new version; otherwise we start normally.
+    const pending = takePendingUpdate();
+    if (pending) await runInstaller(pending, splashColors());
     registerIpc();
     createWindow();
     createTray();

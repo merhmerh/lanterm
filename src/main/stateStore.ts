@@ -20,6 +20,7 @@ function defaultSettings(): Settings {
     fontFamily: "'Cascadia Mono', Consolas, 'Courier New', monospace",
     fontSize: 14,
     startWithWindows: true,
+    autoUpdate: true,
     defaultShell: defaultShell(),
     sidebarWidth: 220,
     sidebarCollapsed: false,
@@ -132,6 +133,7 @@ export function validateState(raw: unknown): AppState | null {
     fontFamily: typeof s['fontFamily'] === 'string' && s['fontFamily'].trim() ? s['fontFamily'] : d.fontFamily,
     fontSize: typeof s['fontSize'] === 'number' && s['fontSize'] >= 6 && s['fontSize'] <= 72 ? s['fontSize'] : d.fontSize,
     startWithWindows: typeof s['startWithWindows'] === 'boolean' ? s['startWithWindows'] : d.startWithWindows,
+    autoUpdate: typeof s['autoUpdate'] === 'boolean' ? s['autoUpdate'] : d.autoUpdate,
     defaultShell: validShell(s['defaultShell']) ?? d.defaultShell,
     sidebarWidth:
       typeof s['sidebarWidth'] === 'number' && Number.isFinite(s['sidebarWidth'])

@@ -5,6 +5,7 @@
   import { themeVars } from '@shared/theme';
   import ConfirmDialog from './components/ConfirmDialog.svelte';
   import * as terminals from './lib/terminals';
+  import { initUpdates } from './lib/updates.svelte';
   import Settings from './components/Settings.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import Tooltips from './components/Tooltips.svelte';
@@ -14,6 +15,7 @@
 
   onMount(() => {
     void init().then(() => (loaded = true));
+    initUpdates();
 
     // Re-fit terminals when the window moves to a monitor with a different scale factor.
     let mql: MediaQueryList | null = null;

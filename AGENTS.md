@@ -36,6 +36,7 @@ pnpm dev           # run in development (F12 toggles DevTools)
 pnpm build         # production build -> out/
 pnpm typecheck     # tsc (main/preload/shared) + svelte-check (renderer)
 pnpm dist          # build + NSIS installer -> release/ (no native rebuild: node-pty/koffi are prebuilt N-API)
+pnpm release patch # bump version, commit, tag vX.Y.Z, push -> GitHub Actions publishes the release (auto-update feed)
 ```
 
 End-to-end check: `pnpm build`, then `node scripts/e2e-cdp.mjs <steps.mjs> <outDir>` launches the built app with a throwaway data dir (`LANTERM_DATA_DIR`) and drives it over CDP (`window.__lanterm` exposes the store and a pane text reader). Set `LANTERM_EXE=release\\win-unpacked\\Lanterm.exe` to test the packaged app. See the header of that script.

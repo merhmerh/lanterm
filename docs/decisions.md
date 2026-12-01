@@ -51,6 +51,12 @@ Newest at the bottom. Each entry: decision, alternatives, why.
 - **Why:** Native `<select>` lists and `title` tooltips are drawn by Windows and ignore the app's theme; hand-rolled menus/dialogs kept re-implementing focus, arrow keys, typeahead, flipping and dismissal. A headless library gives those for free without a look to fight.
 - **Cost:** ~270 KB minified (~93 KB gzip) added to the renderer bundle for menus, select, number field, switch, alert dialog and tooltip; the color picker + popover (Settings → Colors) add ~95 KB more unminified. Import only per-component entries (`@ui-sdk/svelte/menu`), never the package root.
 
+## D16. Updates: GitHub Releases + electron-updater, installed on next launch
+- **What:** CI builds and publishes on a version tag; the app downloads new versions in the background and installs them at the next start behind a small "Updating…" window (or on "Restart now").
+- **Considered:** installing on quit (`autoInstallOnAppQuit`) — invisible, and Lanterm is rarely quit (it lives in the tray and starts with Windows); prompting mid-session — interrupts work. A silent install at launch with nothing on screen looks like the app failed to open, hence the splash.
+- **Why:** GitHub Releases is free hosting with no server; electron-updater is the standard for electron-builder NSIS builds. Installing at launch is the one moment no shell is running yet, so nothing is killed.
+- **Cost:** the installer is unsigned, so Windows SmartScreen may warn on the first manual install (updates run silently and aren't affected). For a few seconds between the splash closing and the new version opening, nothing is on screen.
+
 ## D15. Renamed from myterm to Lanterm
 - **What:** Product name `Lanterm`; identifiers, package name, data folder and file names `lanterm`; env vars `LANTERM_*` (was `MYTERM_*`); preload global `window.lanterm`; appId / AppUserModelId `dev.lanterm.app`; shell-integration scripts `lanterm.ps1` / `lanterm-spare.ps1` and OSC 1337 payloads `lanterm-*`.
 - **Data:** state moves from `%APPDATA%\myterm` to `%APPDATA%\lanterm`. On first start the old `state.json` (+ `.bak`) is copied over if the new folder has none (see architecture.md → StateStore), so layouts survive the rename. The old folder is left in place.

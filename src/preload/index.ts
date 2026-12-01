@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { IPC, type LantermApi } from '@shared/types';
+import { IPC, type LantermApi, type UpdateStatus } from '@shared/types';
 
 function listen<A extends unknown[]>(channel: string, cb: (...args: A) => void): () => void {
   const handler = (_e: IpcRendererEvent, ...args: unknown[]) => cb(...(args as A));
@@ -34,6 +34,12 @@ const api: LantermApi = {
   },
   app: {
     quit: () => ipcRenderer.send(IPC.appQuit),
+  },
+  update: {
+    get: () => ipcRenderer.invoke(IPC.updateGet),
+    check: () => ipcRenderer.send(IPC.updateCheck),
+    install: () => ipcRenderer.send(IPC.updateInstall),
+    onStatus: (cb) => listen<[UpdateStatus]>(IPC.updateStatus, cb),
   },
   clipboard: {
     readText: () => ipcRenderer.invoke(IPC.clipboardRead),

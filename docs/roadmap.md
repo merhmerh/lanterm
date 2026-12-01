@@ -41,6 +41,13 @@ Status legend: ☐ todo · ◐ in progress · ☑ done
 - ☑ Installer (electron-builder, NSIS) — `pnpm dist` → `release/Lanterm Setup <version>.exe` (unsigned)
 - ☑ Optional: scrollback snapshot on sleep
 
+## M7 — Releases & updates
+- ☑ GitHub Actions: CI (typecheck + build) and tag-triggered release (draft → upload → publish)
+- ☑ `pnpm release` helper
+- ☑ electron-updater: manual check, background download, install on next launch with an "Updating…" window, Restart now
+- ☐ First real update verified end to end (install an older release, publish a newer one)
+- ☐ Code signing (removes the SmartScreen warning on first install)
+
 ## Verified (automated, Windows 11 + WSL Ubuntu/fish)
 - Cold start of the packaged app to visible window: ~250–480 ms. Reopen from tray: ~75 ms.
 - Split/close/collapse keeps other shells alive; cwd inherited and translated Windows ↔ WSL.

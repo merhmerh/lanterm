@@ -17,6 +17,7 @@ export const ICONS = {
   sidebarOpen: { grid: 16, body: "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"2.5\" width=\"11\" height=\"11\" rx=\"1.5\"/><path d=\"M6.5 2.5v11M8.5 6.5l2 2-2 2\"/></g>" }, // lucide:panel-left-open, pixel-hinted
   check: { grid: 24, body: "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M20 6L9 17l-5-5\"/>" }, // lucide:check
   minus: { grid: 16, body: "<path fill=\"none\" stroke=\"currentColor\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.5 8.5h10\"/>" }, // lucide:minus, pixel-hinted
+  update: { grid: 24, body: "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8v8m-4-4l4 4l4-4\"/></g>" }, // lucide:circle-arrow-down
 } as const;
 
 export type IconName = keyof typeof ICONS;

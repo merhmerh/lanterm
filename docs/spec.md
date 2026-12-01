@@ -55,6 +55,12 @@ Optional (later): snapshot the last ~1000 lines of each pane on sleep and show t
 - Tray menu has a real **Quit** (saves state, kills shells).
 - **Start with Windows** (hidden in tray) — toggle in settings, default on.
 
+### Updates
+- Settings → Updates shows the version and a **Check for updates** button; **Download updates automatically** (default on) checks every 6 h.
+- A new version downloads in the background and installs **the next time Lanterm starts**, behind a small "Updating Lanterm to x.y.z" window, so a launch never looks dead. The layout survives as always.
+- When an update is ready, the sidebar shows an update button and Settings offers **Restart now** (asks first if commands are running). The tray menu has **Restart to update** too.
+- A failed install never blocks startup: after 30 s Lanterm starts normally and doesn't retry that download.
+
 ### Basics (must-have)
 - Copy/paste: Ctrl+Shift+C / Ctrl+Shift+V (also Ctrl+V, Shift+Insert), right-click copies a selection or pastes, Ctrl+C copies when there is a selection (otherwise interrupts). Copied lines have trailing padding trimmed.
 - Pasting multiple lines into PowerShell at its prompt must **not** run them: they land as one editable multi-line command (PSReadLine's own paste). Other shells use bracketed paste.

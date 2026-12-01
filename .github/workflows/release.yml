@@ -1,0 +1,51 @@
+name: Release
+
+# Push a tag like v0.2.0 (see `pnpm release`) to build the installer and publish a GitHub release.
+# Installed apps pick it up through latest.yml (electron-updater).
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.ref_name }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # release notes need the previous tag
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Tag matches package.json version
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "v$v" != "$TAG" ]; then echo "::error::tag $TAG != package.json v$v"; exit 1; fi
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+
+      - name: Create draft release with generated notes
+        run: gh release create "$TAG" --draft --title "Lanterm ${TAG#v}" --generate-notes --verify-tag
+
+      - name: Build installer and upload to the draft
+        run: pnpm exec electron-builder --win --x64 --publish always
+
+      - name: Publish release
+        run: gh release edit "$TAG" --draft=false --latest

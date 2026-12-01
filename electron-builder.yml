@@ -26,11 +26,22 @@ extraResources:
   - from: resources/tray@2x.png
     to: tray@2x.png
 icon: resources/icon.png
+# Auto-update: electron-updater reads latest.yml from the newest GitHub release.
+# CI (.github/workflows/release.yml) uploads the installer, its .blockmap and latest.yml there.
+publish:
+  provider: github
+  owner: merhmerh
+  repo: lanterm
+  # CI creates a draft (with generated notes), uploads, then publishes it in one go,
+  # so clients never see a release without latest.yml.
+  releaseType: draft
 win:
   target:
     - target: nsis
       arch: [x64]
 nsis:
+  # No spaces: GitHub rewrites them in asset names, which would break latest.yml's url.
+  artifactName: Lanterm-Setup-${version}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

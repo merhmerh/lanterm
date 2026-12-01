@@ -4,6 +4,7 @@
   import { addProject, scratchProject, showProject, store, ui, userProjects } from '../lib/store.svelte';
   import Icon from './Icon.svelte';
   import { tip } from '../lib/tooltip';
+  import { restartToUpdate, updates } from '../lib/updates.svelte';
   import Menu, { type MenuItem } from './Menu.svelte';
   import { projectMenuItems } from '../lib/projectMenu';
 
@@ -108,6 +109,11 @@
         addProject();
       }}><Icon name="plus" size={16} /></button
     >
+    {#if updates.status.state === 'ready'}
+      <button class="icon update" {@attach tip(`Lanterm ${updates.status.version} is ready. Click to restart and update now, or it installs next time Lanterm starts.`)} aria-label="Restart to update" onclick={restartToUpdate}
+        ><Icon name="update" /></button
+      >
+    {/if}
     <button class="icon settings" class:active={store.settingsOpen} {@attach tip('Settings')} aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}
       ><Icon name="gear" /></button
     >
@@ -172,6 +178,9 @@
   .list::-webkit-scrollbar-thumb {
     border-radius: 2px;
     background: rgba(121, 121, 121, 0.5);
+  }
+  .icon.update {
+    color: var(--accent);
   }
   .bottom {
     flex: none;

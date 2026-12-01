@@ -37,6 +37,8 @@ export interface Settings {
   fontFamily: string;
   fontSize: number;
   startWithWindows: boolean;
+  /** Check GitHub Releases in the background and download new versions (installed on restart). */
+  autoUpdate: boolean;
   defaultShell: ShellKind;
   /** Sidebar width in px (dragged by its edge). */
   sidebarWidth: number;
@@ -77,6 +79,16 @@ export interface SpawnOptions {
   rows: number;
 }
 
+/** Auto-update progress, pushed from main (installed builds only; dev builds report 'unsupported'). */
+export type UpdateStatus =
+  | { state: 'unsupported' }
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'none'; checkedAt: number }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'error'; message: string };
+
 /** API exposed on `window.lanterm` by the preload script. */
 export interface LantermApi {
   state: {
@@ -113,6 +125,15 @@ export interface LantermApi {
   app: {
     quit(): void;
   };
+  update: {
+    /** Running app version + current update status. */
+    get(): Promise<{ version: string; status: UpdateStatus }>;
+    /** Check now (a found update downloads in the background). */
+    check(): void;
+    /** Quit and run the downloaded installer, then relaunch. */
+    install(): void;
+    onStatus(cb: (status: UpdateStatus) => void): () => void;
+  };
   clipboard: {
     readText(): Promise<string>;
     writeText(text: string): void;
@@ -132,6 +153,10 @@ export const IPC = {
   paneCwd: 'pane:cwd',
   projectSlept: 'project:slept',
   appQuit: 'app:quit',
+  updateGet: 'update:get',
+  updateCheck: 'update:check',
+  updateInstall: 'update:install',
+  updateStatus: 'update:status',
   ptyPasteMode: 'pty:pasteMode',
   ptyPasteNative: 'pty:pasteNative',
   ptyBusy: 'pty:busy',
