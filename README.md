@@ -15,7 +15,7 @@ shortcuts to memorize.
   Settings. Starts with Windows (toggle in Settings).
 - **Lazy & idle-aware** — only the visible project starts its shells; hidden projects go to sleep
   (💤) only when every pane is idle at a prompt for 10 minutes with no jobs or child processes.
-- **Basics** — copy on select, Ctrl+Shift+C / Ctrl+Shift+V, Ctrl+C copies a selection,
+- **Basics** — Ctrl+Shift+C / Ctrl+Shift+V, Ctrl+C copies a selection,
   right-click copies or pastes; multi-line paste into PowerShell doesn't run until you press Enter, clickable links, find (⋯ → Find, or Ctrl+Shift+F), font settings.
 
 Your shell profiles are never modified: cwd and prompt tracking are injected at spawn time.

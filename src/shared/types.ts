@@ -35,8 +35,6 @@ export interface Project {
 export interface Settings {
   fontFamily: string;
   fontSize: number;
-  /** Selecting text copies it immediately. */
-  copyOnSelect: boolean;
   startWithWindows: boolean;
   defaultShell: ShellKind;
   /** Sidebar width in px (dragged by its edge). */

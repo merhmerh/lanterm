@@ -101,14 +101,6 @@ function create(paneId: string): Entry {
     e.preventDefault();
     if (!copySelection(term)) void paste(term, paneId);
   });
-  // Copy on select: copy when a mouse selection is finished.
-  el.addEventListener('mouseup', (e) => {
-    if (e.button !== 0 || !store.ui?.settings.copyOnSelect) return;
-    // Let xterm finish the selection (incl. double/triple-click word/line selection) first.
-    setTimeout(() => {
-      if (term.hasSelection()) copySelection(term, false);
-    }, 0);
-  });
   el.addEventListener('focusin', () => entry.onFocus());
 
   entries.set(paneId, entry);

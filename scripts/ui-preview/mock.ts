@@ -23,7 +23,7 @@ const state: AppState = {
   version: 1,
   projects,
   visibleProjectId: n > 0 ? 'proj0' : 'scratch',
-  settings: { fontFamily: "'Cascadia Mono', Consolas, monospace", fontSize: 14, copyOnSelect: true, startWithWindows: false, defaultShell: ps, sidebarWidth: 220, sidebarCollapsed: false },
+  settings: { fontFamily: "'Cascadia Mono', Consolas, monospace", fontSize: 14, startWithWindows: false, defaultShell: ps, sidebarWidth: 220, sidebarCollapsed: false },
   window: { width: 1200, height: 800, maximized: false },
 };
 const shells: ShellOption[] = [

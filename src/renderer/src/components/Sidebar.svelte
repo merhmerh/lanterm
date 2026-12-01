@@ -158,7 +158,7 @@
 <aside class="sidebar" style:width="{width}px">
   <div class="top drag">
     <span class="brand" aria-hidden="true"><Icon name="terminal" size={14} /><span>myterm</span></span>
-    <button class="icon" class:active={store.settingsOpen} title="Settings" aria-label="Settings" onclick={() => (store.settingsOpen = true)}><Icon name="gear" /></button>
+    <button class="icon" class:active={store.settingsOpen} title="Settings" aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}><Icon name="gear" /></button>
     <button class="icon" title="Collapse sidebar" aria-label="Collapse sidebar" onclick={() => ui().settings.sidebarCollapsed = true}><Icon name="sidebar" /></button>
   </div>
 

@@ -98,6 +98,7 @@ export function showProject(id: string): void {
   if (!u.projects.some((p) => p.id === id)) return;
   u.visibleProjectId = id;
   store.awake[id] = true;
+  store.settingsOpen = false;
 }
 
 export function addProject(): void {

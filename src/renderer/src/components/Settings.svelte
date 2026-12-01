@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Settings page: covers the terminal area (the sidebar stays usable). Changes apply live.
   import { onMount } from 'svelte';
   import { sameShell, shellLabel } from '@shared/types';
   import { askConfirm, store, ui } from '../lib/store.svelte';
@@ -17,11 +18,15 @@
   void monospaceFonts().then((f) => (fonts = f));
   // Always offer the current font, even if it isn't detected (e.g. uninstalled since).
   const options = $derived(fonts === null ? [current] : fonts.includes(current) ? fonts : [current, ...fonts]);
-  let moreBelow = $state(false);
-  let dialog: HTMLDivElement;
+  const defaultShellIndex = $derived(store.shells.findIndex((o) => sameShell(o.shell, s.defaultShell)));
+  let page: HTMLElement;
 
   function close() {
     store.settingsOpen = false;
+  }
+
+  function setSize(n: number) {
+    s.fontSize = Math.max(8, Math.min(32, Math.round(n)));
   }
 
   async function quit() {
@@ -37,181 +42,171 @@
     } else window.myterm.app.quit();
   }
 
-  function measure() {
-    if (dialog) moreBelow = dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1;
-  }
-
   onMount(() => {
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(dialog);
-    const restore = document.activeElement as HTMLElement | null;
-    dialog.querySelector<HTMLElement>('#font-select')?.focus();
-    return () => {
-      ro.disconnect();
-      restore?.focus?.();
-    };
+    page.querySelector<HTMLElement>('#font-select')?.focus();
   });
-
-  function onKey(e: KeyboardEvent) {
-    if (store.confirm) return;
-    if (e.key === 'Escape') close();
-    else if (e.key === 'Tab') {
-      const list = [...dialog.querySelectorAll<HTMLElement>('button, input, select')].filter((el) => !el.hasAttribute('disabled'));
-      const i = list.indexOf(document.activeElement as HTMLElement);
-      e.preventDefault();
-      list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus();
-    }
-  }
-
-  function setSize(n: number) {
-    s.fontSize = Math.max(8, Math.min(32, Math.round(n)));
-  }
-
-  const defaultShellIndex = $derived(store.shells.findIndex((o) => sameShell(o.shell, s.defaultShell)));
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && !store.confirm && close()} />
 
-<div class="backdrop" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label="Settings" bind:this={dialog} onscroll={measure}>
-    <div class="head">
-      <h2>Settings</h2>
-      <button class="icon" title="Close" onclick={close}><Icon name="close" /></button>
-    </div>
+<section class="settings" aria-label="Settings" bind:this={page}>
+  <header class="drag">
+    <Icon name="gear" />
+    <h1>Settings</h1>
+    <span class="spacer"></span>
+    <button class="primary" onclick={close}>Done</button>
+  </header>
 
-    <div class="field">
-      <label for="font-select">Font</label>
-      <select id="font-select" value={current} onchange={(e) => (s.fontFamily = stackFor(e.currentTarget.value))}>
-        {#each options as f (f)}<option value={f}>{f}</option>{/each}
-      </select>
-      <span class="help">{fonts === null ? 'Looking for installed monospace fonts…' : `${fonts.length} monospace fonts installed on this PC`}</span>
-      <div class="sample" style:font-family={s.fontFamily}>PS C:\&gt; echo "0O 1lI {'{}'} =&gt;"</div>
-    </div>
+  <div class="scroll">
+    <div class="content">
+      <h2>Appearance</h2>
+      <div class="card">
+        <div class="row">
+          <label for="font-select">Font</label>
+          <select id="font-select" value={current} onchange={(e) => (s.fontFamily = stackFor(e.currentTarget.value))}>
+            {#each options as f (f)}<option value={f}>{f}</option>{/each}
+          </select>
+        </div>
+        <div class="row">
+          <span class="label" id="size-label">Font size</span>
+          <div class="stepper" role="group" aria-labelledby="size-label">
+            <button class="text" aria-label="Smaller" onclick={() => setSize(s.fontSize - 1)}>−</button>
+            <input type="number" min="8" max="32" aria-label="Font size" value={s.fontSize} onchange={(e) => setSize(Number(e.currentTarget.value))} />
+            <button class="text" aria-label="Bigger" onclick={() => setSize(s.fontSize + 1)}>+</button>
+          </div>
+        </div>
+        <div class="preview" style:font-family={s.fontFamily} style:font-size="{s.fontSize}px">
+          <span class="ps">PS C:\projects&gt;</span> git status<br />
+          On branch main · 0O 1lI {'{}'} [] =&gt; !=
+        </div>
+      </div>
 
-    <div class="field">
-      <span>Font size</span>
-      <div class="stepper">
-        <button class="text" onclick={() => setSize(s.fontSize - 1)}>−</button>
-        <input type="number" min="8" max="32" value={s.fontSize} onchange={(e) => setSize(Number(e.currentTarget.value))} />
-        <button class="text" onclick={() => setSize(s.fontSize + 1)}>+</button>
+      <h2>Terminals</h2>
+      <div class="card">
+        <div class="row">
+          <label for="shell-select">Shell for new projects</label>
+          <select
+            id="shell-select"
+            value={defaultShellIndex}
+            onchange={(e) => {
+              const o = store.shells[Number(e.currentTarget.value)];
+              if (o) s.defaultShell = $state.snapshot(o.shell);
+            }}
+          >
+            {#if defaultShellIndex < 0}<option value={-1}>{shellLabel(s.defaultShell)}</option>{/if}
+            {#each store.shells as o, i (i)}<option value={i}>{o.label}</option>{/each}
+          </select>
+        </div>
+      </div>
+
+      <h2>Startup</h2>
+      <div class="card">
+        <label class="row check">
+          <span>Start with Windows</span>
+          <input type="checkbox" class="switch" bind:checked={s.startWithWindows} />
+        </label>
+      </div>
+
+      <div class="footer">
+        <button class="text danger" onclick={quit}>Quit myterm</button>
       </div>
     </div>
-
-    <label class="field">
-      <span>Shell for new projects</span>
-      <select
-        value={defaultShellIndex}
-        onchange={(e) => {
-          const o = store.shells[Number(e.currentTarget.value)];
-          if (o) s.defaultShell = $state.snapshot(o.shell);
-        }}
-      >
-        {#if defaultShellIndex < 0}<option value={-1}>{shellLabel(s.defaultShell)}</option>{/if}
-        {#each store.shells as o, i (i)}<option value={i}>{o.label}</option>{/each}
-      </select>
-    </label>
-
-    <label class="check">
-      <input type="checkbox" bind:checked={s.copyOnSelect} />
-      <span>
-        Copy on select
-        <span class="help">Selecting text in a terminal copies it right away — no Ctrl+C needed. Right-click pastes.</span>
-      </span>
-    </label>
-
-    <label class="check">
-      <input type="checkbox" bind:checked={s.startWithWindows} />
-      <span>
-        Start with Windows
-        <span class="help">Starts hidden in the tray when you sign in, so myterm opens instantly.</span>
-      </span>
-    </label>
-
-    <p class="note">
-      Closing the window (✕) keeps myterm running in the tray. Your projects, splits, shells and folders are saved automatically.
-    </p>
-
-    <div class="actions" class:more={moreBelow}>
-      <button class="text danger" onclick={quit}>Quit myterm</button>
-      <button class="primary" onclick={close}>Done</button>
-    </div>
   </div>
-</div>
+</section>
 
 <style>
-  .backdrop {
-    position: fixed;
-    /* Below the top row: it stays a working title bar (drag, window buttons) while a dialog is open. */
-    inset: var(--titlebar-h) 0 0 0;
-    -webkit-app-region: no-drag;
-    z-index: 50;
-    background: rgba(0, 0, 0, 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .dialog {
-    user-select: none;
-    width: 420px;
-    max-width: calc(100vw - 32px);
-    max-height: calc(100vh - var(--titlebar-h) - 24px);
-    overflow-y: auto;
-    box-sizing: border-box;
-    padding: 0 18px;
-    background: var(--menu-bg);
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  .settings {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-  }
-  .head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding: 16px 0 4px;
-    background: var(--menu-bg);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .sample {
-    padding: 6px 8px;
-    border-radius: 4px;
     background: var(--bg);
-    border: 1px solid var(--border);
+    user-select: none;
+  }
+  header {
+    flex: none;
+    box-sizing: border-box;
+    height: var(--titlebar-h);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 calc(var(--wco-right) + 10px) 0 16px;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+  }
+  h1 {
+    margin: 0;
     font-size: 13px;
+    font-weight: 600;
     color: var(--fg);
   }
-  .field > label,
-  .field > span {
-    color: var(--muted);
-    font-size: 12px;
+  .spacer {
+    flex: 1;
   }
-  input,
-  select {
-    padding: 5px 7px;
+  header .primary {
+    padding: 3px 14px;
+  }
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .content {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 20px 24px 32px;
+  }
+  h2 {
+    margin: 18px 0 8px 2px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h2:first-child {
+    margin-top: 0;
+  }
+  .card {
+    background: var(--header-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 48px;
+    padding: 6px 16px;
+    box-sizing: border-box;
+    color: var(--fg);
+  }
+  .row + .row {
+    border-top: 1px solid var(--border);
+  }
+  .check {
+    cursor: pointer;
+  }
+  select,
+  input[type='number'] {
+    padding: 5px 8px;
     font: inherit;
     color: var(--fg);
     background: var(--input-bg);
     border: 1px solid var(--border-strong);
-    border-radius: 4px;
+    border-radius: 5px;
     outline: none;
   }
-  input:focus,
-  select:focus {
+  select {
+    width: 260px;
+    max-width: 55%;
+  }
+  select:focus,
+  input:focus-visible {
     border-color: var(--accent);
   }
   .stepper {
@@ -220,45 +215,67 @@
     align-items: center;
   }
   .stepper input {
-    width: 60px;
+    width: 56px;
     text-align: center;
   }
-  .check {
-    display: flex;
-    gap: 9px;
-    align-items: flex-start;
-    cursor: pointer;
+  .stepper .text {
+    width: 14px;
+    justify-content: center;
   }
-  .check input {
-    margin: 2px 0 0;
-  }
-  .check > span {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .help {
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.45;
-  }
-  .note {
-    margin: 0;
-    color: var(--muted);
-    font-size: 12px;
+  .preview {
+    border-top: 1px solid var(--border);
+    padding: 14px 16px;
+    background: var(--bg);
+    color: var(--fg);
+    font-weight: 400;
     line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .actions {
-    position: sticky;
-    bottom: 0;
-    padding: 8px 0 16px;
-    background: var(--menu-bg);
-    border-top: 1px solid transparent;
+  .ps {
+    color: #6fbf73;
+  }
+  /* Toggle switch. */
+  .switch {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 36px;
+    height: 20px;
+    margin: 0;
+    border-radius: 10px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.12s;
+  }
+  .switch:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .switch:checked::after {
+    background: #fff;
+    transform: translateX(16px);
+  }
+  .switch:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .footer {
+    margin-top: 24px;
     display: flex;
-    justify-content: space-between;
-  }
-  /* Only when the dialog scrolls (short windows): a line shows there is more above the buttons. */
-  .actions.more {
-    border-top-color: var(--border-strong);
+    justify-content: flex-end;
   }
 </style>

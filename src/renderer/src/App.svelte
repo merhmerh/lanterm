@@ -98,12 +98,12 @@
           <p class="muted">Click <strong>+ New</strong> in the sidebar to create one.</p>
         </div>
       {/if}
+      {#if store.settingsOpen}
+        <Settings />
+      {/if}
     </main>
   </div>
-  {#if store.settingsOpen}
-    <Settings />
-  {/if}
-  {#if store.confirm || store.settingsOpen}
+  {#if store.confirm}
     <!-- While a dialog is open the top row stays a title bar (drag, window buttons) but its own buttons are blocked. -->
     <div class="titlebar-cover drag" aria-hidden="true" onmousedown={(e) => e.preventDefault()}></div>
   {/if}
