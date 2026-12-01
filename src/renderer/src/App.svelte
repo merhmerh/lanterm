@@ -142,7 +142,8 @@
     box-sizing: border-box;
     z-index: 3;
     background: var(--header-bg);
-    border-bottom: 1px solid var(--border);
+    /* Inset line instead of a border: keeps the full 34px for centring, so icons land on whole pixels. */
+    box-shadow: inset 0 -1px 0 var(--border);
   }
   .titlebar-cover {
     position: fixed;

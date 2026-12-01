@@ -51,13 +51,18 @@
     display: flex;
     gap: 2px;
     align-items: center;
-    padding: 4px;
+    /* Fixed whole-pixel heights so the buttons' icons don't land on half pixels. */
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 4px;
     background: var(--menu-bg);
     border: 1px solid var(--border-strong);
     border-radius: 6px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
   }
   input {
+    box-sizing: border-box;
+    height: 24px;
     width: 200px;
     padding: 4px 6px;
     background: var(--input-bg);

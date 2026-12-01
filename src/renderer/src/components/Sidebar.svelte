@@ -379,6 +379,9 @@
   }
   .add {
     all: unset;
+    box-sizing: border-box;
+    /* Fixed width: a text-sized button sits at a fractional x and blurs its icon. */
+    width: 62px;
     display: inline-flex;
     align-items: center;
     gap: 4px;

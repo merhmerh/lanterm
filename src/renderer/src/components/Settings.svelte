@@ -134,7 +134,8 @@
     gap: 8px;
     padding: 0 calc(var(--wco-right) + 10px) 0 16px;
     background: var(--header-bg);
-    border-bottom: 1px solid var(--border);
+    /* Inset line instead of a border: keeps the full 34px for centring, so icons land on whole pixels. */
+    box-shadow: inset 0 -1px 0 var(--border);
     color: var(--muted);
   }
   h1 {

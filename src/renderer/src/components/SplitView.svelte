@@ -23,6 +23,32 @@
   } = $props();
   let container = $state<HTMLDivElement>();
 
+  // Whole-pixel pane sizes: proportional flex sizes give panes fractional edges (e.g. y=409.5),
+  // which blurs their header icons and text. Cells get rounded px sizes; the last takes the rest.
+  let extent = $state(0);
+  $effect(() => {
+    const el = container;
+    if (!el || node.kind !== 'split') return;
+    const dir = node.dir;
+    const ro = new ResizeObserver(([e]) => {
+      if (e) extent = dir === 'row' ? e.contentRect.width : e.contentRect.height;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  const pxSizes = $derived.by(() => {
+    if (node.kind !== 'split' || extent <= 0) return null;
+    const avail = Math.round(extent) - (node.children.length - 1); // minus 1px dividers
+    let acc = 0;
+    return node.sizes.map((s, i) => {
+      if (i === node.sizes.length - 1) return null;
+      const end = Math.round(avail * node.sizes.slice(0, i + 1).reduce((a, b) => a + b, 0));
+      const px = end - acc;
+      acc = end;
+      return px;
+    });
+  });
+
   // Smallest pane a drag may produce, in px (keeps the pane header's buttons usable).
   const MIN_W = 160;
   const MIN_H = 90;
@@ -74,7 +100,10 @@
           onpointerdown={(e) => startDrag(e, i - 1)}
         ></div>
       {/if}
-      <div class="cell" style:flex-grow={node.sizes[i] ?? 1}>
+      <div
+        class="cell"
+        style:flex={pxSizes ? (pxSizes[i] === null ? '1 1 0' : `0 0 ${pxSizes[i]}px`) : `${node.sizes[i] ?? 1} 1 0`}
+      >
         <SplitView
           node={child}
           {project}
