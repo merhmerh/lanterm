@@ -81,7 +81,7 @@
       class:on={store.awake[scratch.id] && !!scratch.root}
       title="Quick shell"
       aria-label="Quick shell"
-      onclick={() => showProject(scratch.id)}><Icon name="terminal" size={18} /></button
+      onclick={() => showProject(scratch.id)}><Icon name="terminal" size={16} /></button
     >
   {/if}
   <div class="sep"></div>
