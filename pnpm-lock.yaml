@@ -15,9 +15,9 @@ importers:
         specifier: ^1.1.0
         version: 1.1.0
     devDependencies:
-      '@iconify-json/solar':
-        specifier: ^1.2.18
-        version: 1.2.18
+      '@iconify-json/fluent':
+        specifier: ^1.2.62
+        version: 1.2.62
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.2
         version: 7.3.2(svelte@5.59.2)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0))
@@ -199,8 +199,8 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@iconify-json/solar@1.2.18':
-    resolution: {integrity: sha512-eF1s/laFsO8l/5a//vrfaCUfiDsuKPpZ1/rWhO0th2EOu9UvxOlRyMw4Ivik6EJgguz6+/NJuepSbPVOm666rg==}
+  '@iconify-json/fluent@1.2.62':
+    resolution: {integrity: sha512-KCwk3D5pjLPjOWRkCKCndVNHqMVzgpBPQppumZu3vnrFKJ3eg1AVsWmNmF1w4zC7HzC1CMAByr/8Fzs5CYIoRA==}
 
   '@iconify/types@2.0.0':
     resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
@@ -2094,7 +2094,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@iconify-json/solar@1.2.18':
+  '@iconify-json/fluent@1.2.62':
     dependencies:
       '@iconify/types': 2.0.0
 

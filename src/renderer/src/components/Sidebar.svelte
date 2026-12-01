@@ -157,7 +157,7 @@
 {:else}
 <aside class="sidebar" style:width="{width}px">
   <div class="top drag">
-    <span class="brand" aria-hidden="true"><Icon name="terminal" size={16} /><span>myterm</span></span>
+    <span class="brand" aria-hidden="true"><Icon name="terminal" size={15} /><span>myterm</span></span>
     <button class="icon" class:active={store.settingsOpen} title="Settings" aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}><Icon name="gear" /></button>
     <button class="icon" title="Collapse sidebar" aria-label="Collapse sidebar" onclick={() => ui().settings.sidebarCollapsed = true}><Icon name="sidebar" /></button>
   </div>
@@ -171,7 +171,7 @@
           onclick={() => showProject(scratch.id)}
           title={on ? 'Quick shell — a terminal that is not part of any project' : 'Quick shell — click to open'}
         >
-          <span class="status quick-icon" class:on><Icon name="terminal" size={17} /></span>
+          <span class="status quick-icon" class:on><Icon name="terminal" size={16} /></span>
           <span class="name">Quick shell</span>
         </button>
         <button class="icon more" title="Quick shell options" aria-label="Quick shell options" onclick={(e) => openQuickMenu(e, scratch)}><Icon name="more" /></button>

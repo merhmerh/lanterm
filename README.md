@@ -31,4 +31,4 @@ decisions. Build and run from Windows PowerShell (node-pty must be the Windows b
 
 ## Credits
 
-Icons: [Solar](https://solar-icons.dev) by 480 Design, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) © Microsoft, MIT license.
