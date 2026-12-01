@@ -44,6 +44,7 @@
 
   onMount(() => {
     page.querySelector<HTMLElement>('#font-select')?.focus();
+    // Changes apply and save immediately (state is persisted on every change), so there is no Save/Done.
   });
 </script>
 
@@ -54,7 +55,7 @@
     <Icon name="gear" />
     <h1>Settings</h1>
     <span class="spacer"></span>
-    <button class="primary" onclick={close}>Done</button>
+    <button class="icon" title="Close settings" aria-label="Close settings" onclick={close}><Icon name="close" /></button>
   </header>
 
   <div class="scroll">
@@ -108,7 +109,7 @@
       </div>
 
       <div class="footer">
-        <button class="text danger" onclick={quit}>Quit myterm</button>
+        <button class="text danger" onclick={quit}>Quit application</button>
       </div>
     </div>
   </div>
@@ -145,8 +146,9 @@
   .spacer {
     flex: 1;
   }
-  header .primary {
-    padding: 3px 14px;
+  header .icon {
+    width: 26px;
+    height: 26px;
   }
   .scroll {
     flex: 1;
