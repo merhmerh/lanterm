@@ -114,7 +114,7 @@
       onclick={() => {
         expand();
         addProject();
-      }}><Icon name="plus" size={15} /></button
+      }}><Icon name="plus" size={16} /></button
     >
     <button class="icon settings" class:active={store.settingsOpen} title="Settings" aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}
       ><Icon name="gear" /></button

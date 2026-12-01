@@ -22,6 +22,9 @@ extraResources:
     to: icon.png
   - from: resources/tray.png
     to: tray.png
+  # Picked automatically by nativeImage on high-DPI screens.
+  - from: resources/tray@2x.png
+    to: tray@2x.png
 icon: resources/icon.png
 win:
   target:

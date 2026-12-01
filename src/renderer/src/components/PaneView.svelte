@@ -119,8 +119,8 @@
     {#if exitCode !== undefined}
       <div class="exited">
         <span>Shell exited{exitCode >= 0 ? ` (code ${exitCode})` : ''}.</span>
-        <button class="text" onclick={() => restartPane(pane.id)}><Icon name="restart" size={14} /> Restart</button>
-        <button class="text" onclick={() => requestClosePane(project, pane.id)}><Icon name="close" size={14} /> Close pane</button>
+        <button class="text" onclick={() => restartPane(pane.id)}><Icon name="restart" size={16} /> Restart</button>
+        <button class="text" onclick={() => requestClosePane(project, pane.id)}><Icon name="close" size={16} /> Close pane</button>
       </div>
     {/if}
   </div>

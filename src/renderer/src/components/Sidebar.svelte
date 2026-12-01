@@ -15,6 +15,7 @@
   import { allPanes } from '../lib/tree';
   import Icon from './Icon.svelte';
   import Rail from './Rail.svelte';
+  import AppMark from './AppMark.svelte';
   import { projectMenuItems } from '../lib/projectMenu';
   import Menu, { type MenuItem } from './Menu.svelte';
 
@@ -157,7 +158,7 @@
 {:else}
 <aside class="sidebar" style:width="{width}px">
   <div class="top drag">
-    <span class="brand" aria-hidden="true"><Icon name="terminal" size={15} /><span>myterm</span></span>
+    <span class="brand" aria-hidden="true"><AppMark size={16} /><span>myterm</span></span>
     <button class="icon" class:active={store.settingsOpen} title="Settings" aria-label="Settings" onclick={() => (store.settingsOpen = !store.settingsOpen)}><Icon name="gear" /></button>
     <button class="icon" title="Collapse sidebar" aria-label="Collapse sidebar" onclick={() => ui().settings.sidebarCollapsed = true}><Icon name="sidebar" /></button>
   </div>
@@ -188,12 +189,12 @@
         filter = '';
         addProject();
       }}
-    ><Icon name="plus" size={14} /> New</button>
+    ><Icon name="plus" size={16} /> New</button>
   </div>
 
   {#if showFilter}
     <div class="filter">
-      <Icon name="search" size={13} />
+      <Icon name="search" size={16} />
       <input
         bind:this={filterEl}
         bind:value={filter}
@@ -205,7 +206,7 @@
         }}
       />
       {#if filter}
-        <button class="icon clear" title="Clear filter" aria-label="Clear filter" onclick={() => ((filter = ''), filterEl?.focus())}><Icon name="close" size={12} /></button>
+        <button class="icon clear" title="Clear filter" aria-label="Clear filter" onclick={() => ((filter = ''), filterEl?.focus())}><Icon name="close" size={16} /></button>
       {/if}
     </div>
   {/if}
@@ -243,7 +244,7 @@
         {#if store.renamingProjectId === p.id}
           <div class="main">
             <span class="status" class:running={awake} style:--c={p.color ?? (awake ? 'var(--running)' : 'var(--muted)')}>
-              {#if awake}<span class="dot"></span>{:else if !p.root}<span class="ring"></span>{:else}<Icon name="sleep" size={13} />{/if}
+              {#if awake}<span class="dot"></span>{:else if !p.root}<span class="ring"></span>{:else}<Icon name="sleep" size={16} />{/if}
             </span>
             <input
               class="rename"
@@ -268,7 +269,7 @@
                 : `${p.name} — sleeping, click to wake`}
           >
             <span class="status" class:running={awake} style:--c={p.color ?? (awake ? 'var(--running)' : 'var(--muted)')}>
-              {#if awake}<span class="dot"></span>{:else if !p.root}<span class="ring"></span>{:else}<Icon name="sleep" size={13} />{/if}
+              {#if awake}<span class="dot"></span>{:else if !p.root}<span class="ring"></span>{:else}<Icon name="sleep" size={16} />{/if}
             </span>
             <span class="name">{p.name}</span>
           </button>
@@ -487,7 +488,7 @@
     outline-offset: -1px;
   }
   .status {
-    width: 14px;
+    width: 16px;
     display: flex;
     justify-content: center;
     color: var(--muted);
@@ -576,9 +577,6 @@
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
-  }
-  .brand :global(svg) {
-    color: var(--accent);
   }
   .top .icon.active {
     background: var(--hover-bg);

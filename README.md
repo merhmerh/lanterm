@@ -31,4 +31,4 @@ decisions. Build and run from Windows PowerShell (node-pty must be the Windows b
 
 ## Credits
 
-Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) © Microsoft, MIT license.
+Icons: [Lucide](https://lucide.dev), ISC license.

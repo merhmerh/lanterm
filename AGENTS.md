@@ -70,5 +70,6 @@ Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.myt
 
 - Small, focused modules. No framework beyond Svelte in the renderer.
 - Prefer xterm.js official addons over custom code.
-- Icons: Fluent UI System Icons, 20px regular (MIT). Add one by editing `MAP` in `scripts/gen-icons.mjs` and running `node scripts/gen-icons.mjs` — never import the whole icon set into the renderer.
+- UI icons: Lucide (ISC). Add one by editing `MAP` in `scripts/gen-icons.mjs` and running `node scripts/gen-icons.mjs` — never import the whole icon set into the renderer.
+- App icon: our own drawing, `resources/icon.svg` + `resources/tray.svg` → PNGs via `node scripts/gen-icon.mjs` (Windows). No icon library.
 - Name things after the domain: `Project`, `PaneNode` (split | leaf), `Pane`, `ShellKind`.
