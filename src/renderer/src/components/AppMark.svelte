@@ -5,7 +5,7 @@
 
 <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
   <g transform="translate(16 16) scale(1.15) translate(-16 -16)">
-  <g fill="#8b93a5">
+  <g fill="#7a4410">
     <rect x="15" y="3" width="2" height="4" />
     <rect x="15" y="25" width="2" height="4" rx="1" />
     <rect x="10.5" y="6" width="11" height="3" rx="1" />
