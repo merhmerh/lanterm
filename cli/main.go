@@ -290,6 +290,7 @@ func ensureRunning() (bool, error) {
 		return false, err
 	}
 	c := exec.Command(exe)
+	c.Env = cleanEnv() // not the caller's environment: Lanterm passes its own on to every pane
 	// DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: Lanterm outlives this terminal and its Ctrl+C.
 	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008 | 0x00000200}
 	if err := c.Start(); err != nil {
@@ -370,7 +371,7 @@ func cmdNew(args []string) error {
 	if cmd := p.vals["cmd"]; cmd != "" {
 		a["cmd"] = cmd
 	} else if len(p.rest) > 0 {
-		a["cmd"] = joinCommand(p.rest)
+		a["cmd"] = commandLine(p.rest)
 	}
 	if _, err := ensureRunning(); err != nil {
 		return err
