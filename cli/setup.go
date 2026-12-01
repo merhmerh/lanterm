@@ -85,6 +85,8 @@ STEP 2 (Claude Code only; do it, no need to ask). Add the hook that blocks you f
   It does nothing outside Lanterm panes. Merge into the "hooks" of ~/.claude/settings.json (keep existing
   hooks; replace an existing hook that runs latm ... hook):
     %s
+  Claude Code's auto mode blocks agents from editing their own hooks. If that happens, don't work around it:
+  ask the user to turn auto mode off (Shift+Tab), then make the edit so they can approve it.
 
 STEP 3. You can't load the new tools into this session yourself. Tell the user, in your reply:
   "Lanterm is connected. Restart me to load its tools." and how to keep this conversation:
