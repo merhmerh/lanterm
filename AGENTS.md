@@ -24,7 +24,7 @@ Read these before changing anything non-trivial:
 
 ## Where it builds and runs
 
-- The repo lives at `D:\projects\myterm` (`/mnt/d/projects/myterm` from WSL).
+- The repo lives at `D:\projects\lanterm` (`/mnt/d/projects/lanterm` from WSL).
 - **Install, build and run from Windows (PowerShell), not WSL.** node-pty is a native module and must be compiled for Windows. Running `pnpm install` from WSL produces Linux binaries that will not load.
 - Editing files from WSL is fine.
 
@@ -44,7 +44,7 @@ Package manager is **pnpm** (`.npmrc` sets `node-linker=hoisted` so electron-bui
 
 Gotcha: the packaged app's main process shows a modal error dialog (looks like a hang) if a module is missing from the asar — check `electron-builder.yml` `files` exclusions when adding dependencies.
 
-From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\myterm; pnpm typecheck"`.
+From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\lanterm; pnpm typecheck"`.
 
 Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.lanterm`), `src/renderer` (Svelte app), `src/shared` (types + IPC channel names shared by all three). Built with electron-vite.
 

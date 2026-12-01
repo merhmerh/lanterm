@@ -1,24 +1,50 @@
-# Lanterm
+<p align="center">
+  <img src="resources/icon.png" width="128" alt="Lanterm icon">
+</p>
 
-A Windows terminal for working across many projects. Each project has its own split layout mixing
-PowerShell, cmd and WSL shells, and it is restored exactly as you left it — no config files, no
-shortcuts to memorize.
+<h1 align="center">Lanterm</h1>
 
-- **Projects sidebar** — add, rename (double-click), reorder (drag or ⋯ menu), color, delete.
-- **Quick shell** — a button above the project list opens a projectless terminal (with its own
-  splits) for one-off commands.
-- **Splits** — every pane has *Split right* / *Split down* buttons; the ⋯ menu splits with any
-  shell (PowerShell, Windows PowerShell, cmd, each WSL distro). New splits open in the same folder,
-  translated between `C:\…` and `/mnt/c/…` when switching between Windows and WSL.
-- **Always restored** — projects, splits, sizes, shells and folders are saved on every change.
-- **Tray** — ✕ hides to the tray with shells still running; *Quit* is in the tray menu and in
-  Settings. Starts with Windows (toggle in Settings).
-- **Lazy & idle-aware** — only the visible project starts its shells; hidden projects go to sleep
-  (💤) only when every pane is idle at a prompt for 10 minutes with no jobs or child processes.
-- **Basics** — Ctrl+Shift+C / Ctrl+Shift+V, Ctrl+C copies a selection,
-  right-click copies or pastes; multi-line paste into PowerShell doesn't run until you press Enter, clickable links, find (⋯ → Find, or Ctrl+Shift+F), font settings.
+<p align="center">A Windows terminal for working across many projects.</p>
 
-Your shell profiles are never modified: cwd and prompt tracking are injected at spawn time.
+![Lanterm with one project split into PowerShell, cmd and WSL panes](docs/images/screenshot.png)
+
+## Why
+
+Working on several projects at once usually means several terminals per project, often a mix of
+PowerShell, cmd and WSL. Rebuilding that setup after every restart gets old quickly.
+
+Lanterm keeps a split layout per project and restores it as you left it. Splitting works like the
+VS Code terminal panel: click a button, and the new pane opens in the same folder.
+
+It's made for mouse people. Many terminals expect you to learn a set of key combinations to split,
+switch and manage panes. Lanterm puts every action on a visible button or menu instead, so there
+is nothing to remember. A few shortcuts exist, but you never need them.
+
+## Features
+
+- **Projects sidebar.** Each project has its own split layout.
+- **Mixed shells.** PowerShell, Windows PowerShell, cmd and WSL distros side by side.
+- **Splits keep the folder.** New panes start where you are, including between Windows and WSL.
+- **Always restored.** Projects, splits, sizes, shells and folders are saved on every change.
+- **No config files.** Every setting is in the UI.
+- **No shortcuts required.** Every action is a button or menu item. Shortcuts are optional.
+- **Tray.** Closing the window hides it to the tray with shells still running. Can start with
+  Windows.
+- **Light on resources.** Only the visible project starts its shells. Idle projects can sleep,
+  but never while something is running.
+- **Profiles untouched.** Folder and prompt tracking is added when a shell starts, without
+  editing your shell profile.
+
+Also included: copy and paste shortcuts, right-click copy/paste, safe multi-line paste in
+PowerShell, clickable links, find, font and color settings, and a quick shell for one-off
+commands.
+
+## Limitations
+
+- Restores the layout, not running programs. Quitting the app ends its shells; hiding to the tray
+  doesn't.
+- Windows only.
+- No SSH connection manager, plugins or themes beyond the built-in settings.
 
 ## Install
 
@@ -32,3 +58,7 @@ decisions. Build and run from Windows PowerShell (node-pty must be the Windows b
 ## Credits
 
 Icons: [Lucide](https://lucide.dev), ISC license.
+
+## License
+
+[MIT](LICENSE)

@@ -3,6 +3,7 @@
   "productName": "Lanterm",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Project-oriented Windows terminal with persistent split layouts",
   "main": "out/main/index.js",
   "scripts": {
