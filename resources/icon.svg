@@ -1,41 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Lanterm app icon: a lantern whose lit glass is a terminal prompt. Source of icon.png (scripts/gen-icon.mjs). -->
-  <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#262a35"/>
-      <stop offset="1" stop-color="#121419"/>
-    </linearGradient>
-    <radialGradient id="halo" cx="256" cy="286" r="210" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffb347" stop-opacity=".62"/>
-      <stop offset=".55" stop-color="#ff8a2a" stop-opacity=".2"/>
-      <stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glass" cx="256" cy="282" r="130" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff1c9"/>
-      <stop offset=".45" stop-color="#ffc861"/>
-      <stop offset="1" stop-color="#f08a24"/>
-    </radialGradient>
-    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#5b6476"/>
-      <stop offset="1" stop-color="#323844"/>
-    </linearGradient>
-  </defs>
-  <rect x="24" y="24" width="464" height="464" rx="104" fill="url(#tile)"/>
-  <rect x="25" y="25" width="462" height="462" rx="103" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="2"/>
-  <!-- warm light spilling into the tile -->
-  <rect x="24" y="24" width="464" height="464" rx="104" fill="url(#halo)"/>
-  <!-- hanging ring -->
-  <path d="M220 124 A36 36 0 0 1 292 124" fill="none" stroke="url(#metal)" stroke-width="18" stroke-linecap="round"/>
-  <!-- cap -->
-  <path d="M214 120 H298 L344 164 H168 Z" fill="url(#metal)" stroke="url(#metal)" stroke-width="12" stroke-linejoin="round"/>
-  <!-- glass: the terminal -->
-  <rect x="166" y="178" width="180" height="210" rx="26" fill="url(#glass)"/>
-  <rect x="166" y="178" width="180" height="210" rx="26" fill="none" stroke="#2c313c" stroke-width="14"/>
-  <!-- glint on the glass -->
-  <rect x="184" y="196" width="12" height="96" rx="6" fill="#fff" fill-opacity=".45"/>
-  <!-- prompt -->
-  <path d="M206 244 L250 283 L206 322" fill="none" stroke="#3a1d06" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="264" y="304" width="46" height="22" rx="6" fill="#3a1d06"/>
-  <!-- base -->
-  <path d="M172 396 H340 L322 420 H190 Z" fill="url(#metal)" stroke="url(#metal)" stroke-width="10" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Lanterm app icon: a red paper lantern with a lit >_ prompt. Same drawing as tray.svg; source of icon.png (scripts/gen-icon.mjs). -->
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#1b1e25"/>
+  <g fill="#f5b72a">
+    <rect x="15" y="3" width="2" height="4"/>
+    <rect x="15" y="25" width="2" height="4" rx="1"/>
+    <rect x="10.5" y="6" width="11" height="3" rx="1"/>
+    <rect x="10.5" y="23" width="11" height="3" rx="1"/>
+  </g>
+  <rect x="5" y="8" width="22" height="16" rx="8" ry="7.5" fill="#e33a2c"/>
+  <path d="M11.5 13 L15 16 L11.5 19" fill="none" stroke="#fff1d0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="16.5" y="17.5" width="4.5" height="2.5" rx="1" fill="#fff1d0"/>
 </svg>

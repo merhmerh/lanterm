@@ -4,21 +4,14 @@
 </script>
 
 <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-  <defs>
-    <linearGradient id="appmark-tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#262a35" />
-      <stop offset="1" stop-color="#121419" />
-    </linearGradient>
-    <linearGradient id="appmark-glass" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffd27a" />
-      <stop offset="1" stop-color="#f59a32" />
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="30" height="30" rx="7" fill="url(#appmark-tile)" stroke="#fff" stroke-opacity=".12" />
-  <path d="M14 7 A2 2 0 0 1 18 7" fill="none" stroke="#8a93a6" stroke-width="2" />
-  <path d="M12 7 H20 L23 10 H9 Z" fill="#8a93a6" />
-  <rect x="9" y="11" width="14" height="13" rx="2" fill="url(#appmark-glass)" />
-  <path d="M12 14.5 L15 17.5 L12 20.5" fill="none" stroke="#3a1d06" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-  <rect x="16" y="19" width="4" height="2" fill="#3a1d06" />
-  <rect x="10" y="25" width="12" height="2" rx="1" fill="#8a93a6" />
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#1b1e25" stroke="#fff" stroke-opacity=".12" />
+  <g fill="#f5b72a">
+    <rect x="15" y="3" width="2" height="4" />
+    <rect x="15" y="25" width="2" height="4" rx="1" />
+    <rect x="10.5" y="6" width="11" height="3" rx="1" />
+    <rect x="10.5" y="23" width="11" height="3" rx="1" />
+  </g>
+  <rect x="5" y="8" width="22" height="16" rx="8" ry="7.5" fill="#e33a2c" />
+  <path d="M11.5 13 L15 16 L11.5 19" fill="none" stroke="#fff1d0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="16.5" y="17.5" width="4.5" height="2.5" rx="1" fill="#fff1d0" />
 </svg>
