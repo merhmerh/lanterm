@@ -405,7 +405,8 @@
     flex: 1;
     list-style: none;
     margin: 0;
-    padding: 2px 8px 8px;
+    /* Right padding + the 6px scrollbar gutter = 8px, so rows line up with the filter box and New. */
+    padding: 2px 2px 8px 8px;
     overflow-y: auto;
     min-height: 0;
     scrollbar-gutter: stable;
