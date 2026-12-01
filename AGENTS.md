@@ -24,24 +24,26 @@ Read these before changing anything non-trivial:
 ## Where it builds and runs
 
 - The repo lives at `D:\projects\myterm` (`/mnt/d/projects/myterm` from WSL).
-- **Install, build and run from Windows (PowerShell), not WSL.** node-pty is a native module and must be compiled for Windows. Running `npm install` from WSL produces Linux binaries that will not load.
+- **Install, build and run from Windows (PowerShell), not WSL.** node-pty is a native module and must be compiled for Windows. Running `pnpm install` from WSL produces Linux binaries that will not load.
 - Editing files from WSL is fine.
 
 ## Commands
 
 ```powershell
-npm install        # Windows PowerShell only (node-pty native binary)
-npm run dev        # run in development (F12 toggles DevTools)
-npm run build      # production build -> out/
-npm run typecheck  # tsc (main/preload/shared) + svelte-check (renderer)
-npm run dist       # build + NSIS installer -> release/ (no native rebuild: node-pty/koffi are prebuilt N-API)
+pnpm install       # Windows PowerShell only (node-pty native binary)
+pnpm dev           # run in development (F12 toggles DevTools)
+pnpm build         # production build -> out/
+pnpm typecheck     # tsc (main/preload/shared) + svelte-check (renderer)
+pnpm dist          # build + NSIS installer -> release/ (no native rebuild: node-pty/koffi are prebuilt N-API)
 ```
 
-End-to-end check: `npm run build`, then `node scripts/e2e-cdp.mjs <steps.mjs> <outDir>` launches the built app with a throwaway data dir (`MYTERM_DATA_DIR`) and drives it over CDP (`window.__myterm` exposes the store and a pane text reader). Set `MYTERM_EXE=release\\win-unpacked\\myterm.exe` to test the packaged app. See the header of that script.
+End-to-end check: `pnpm build`, then `node scripts/e2e-cdp.mjs <steps.mjs> <outDir>` launches the built app with a throwaway data dir (`MYTERM_DATA_DIR`) and drives it over CDP (`window.__myterm` exposes the store and a pane text reader). Set `MYTERM_EXE=release\\win-unpacked\\myterm.exe` to test the packaged app. See the header of that script.
+
+Package manager is **pnpm** (`.npmrc` sets `node-linker=hoisted` so electron-builder can package native deps; `package.json` `pnpm.onlyBuiltDependencies` allows the node-pty/koffi/electron install scripts). Add new native deps to that list.
 
 Gotcha: the packaged app's main process shows a modal error dialog (looks like a hang) if a module is missing from the asar — check `electron-builder.yml` `files` exclusions when adding dependencies.
 
-From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\myterm; npm run typecheck"`.
+From WSL you can run any of these via `powershell.exe -NoProfile -Command "cd D:\projects\myterm; pnpm typecheck"`.
 
 Layout: `src/main` (Electron main), `src/preload` (contextBridge → `window.myterm`), `src/renderer` (Svelte app), `src/shared` (types + IPC channel names shared by all three). Built with electron-vite.
 

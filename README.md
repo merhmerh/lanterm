@@ -22,7 +22,7 @@ Your shell profiles are never modified: cwd and prompt tracking are injected at 
 
 ## Install
 
-Run `myterm Setup <version>.exe` from `release/` (build it with `npm run dist`, see below).
+Run `myterm Setup <version>.exe` from `release/` (build it with `pnpm dist`, see below).
 
 ## Develop
 

@@ -117,7 +117,7 @@ Every 60 s, for each non-visible running project, sleep it if all panes satisfy:
 
 Renderer → main: `state:get`, `state:save(uiState)`, `pty:spawn(paneId, {shell, cwd, cols, rows})`, `pty:write(paneId, data)`, `pty:resize(paneId, cols, rows)`, `pty:kill(paneId)`, `pty:busy(paneIds)`, `shells:list` (incl. WSL distros, docker-desktop hidden), `app:quit`.
 
-UI preview without Electron: `npx vite build --config scripts/ui-preview/vite.config.mjs` builds the renderer with a mocked `window.myterm` into `.tmp/ui-preview`; serve it statically and open `/?n=14` (`n` = project count, `busy` = panes report busy).
+UI preview without Electron: `pnpm exec vite build --config scripts/ui-preview/vite.config.mjs` builds the renderer with a mocked `window.myterm` into `.tmp/ui-preview`; serve it statically and open `/?n=14` (`n` = project count, `busy` = panes report busy).
 
 Clipboard goes through main (`clipboard:read`, `clipboard:write`) — no browser permission/focus issues. Paste: if the text has newlines and `pty:pasteMode` says the pane is PowerShell at its prompt (OSC 133 A/B) with myterm's paste chord bound (`OSC 1337;myterm-paste=psreadline`), the renderer sends `pty:pasteNative`, which writes Ctrl+Shift+F12 (`ESC[24;6~`); `myterm.ps1` binds that chord to PSReadLine `Paste`, which inserts the clipboard as one editable command. Otherwise `term.paste()` (bracketed paste when the app enabled it).
 

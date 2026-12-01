@@ -1,5 +1,5 @@
 // Browser-only UI preview with a mocked backend (see mock.ts). Not part of the app build.
-// Build (Windows):  npx vite build --config scripts/ui-preview/vite.config.mjs  -> .tmp/ui-preview
+// Build (Windows):  pnpm exec vite build --config scripts/ui-preview/vite.config.mjs  -> .tmp/ui-preview
 // Then serve that folder with any static server and open /?n=14 (n = number of projects).
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
