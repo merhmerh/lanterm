@@ -46,6 +46,11 @@ commands.
 - Windows only.
 - No SSH connection manager, plugins or themes beyond the built-in settings.
 
+## How it's made
+
+Lanterm is a proudly vibe-coded project. The code was written with AI coding agents, with a human
+touch on the UI.
+
 ## Install
 
 Run `Lanterm Setup <version>.exe` from `release/` (build it with `pnpm dist`, see below).
