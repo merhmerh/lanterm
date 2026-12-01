@@ -1,7 +1,7 @@
 package main
 
 // `latm setup-mcp`: tells an AI agent how to connect itself to Lanterm (the user asks the agent to run
-// it; Lanterm never edits agent configs on its own). `latm hook`: the optional Claude Code PreToolUse
+// it; Lanterm never edits agent configs on its own). `latm hook`: the Claude Code PreToolUse
 // hook that stops an agent from starting a second copy of a command another pane already runs.
 
 import (
@@ -80,9 +80,10 @@ STEP 1. Register the server with the agent you are. Run the ONE line for your ag
   If a server named "lanterm" already exists, remove it first (e.g. "claude mcp remove --scope user lanterm"),
   since its path may be outdated. It is safe at user scope: outside Lanterm it only offers read-only tools.
 
-STEP 2 (Claude Code only, optional; ASK THE USER FIRST). A hook that blocks you from starting a second copy of
+STEP 2 (Claude Code only; do it, no need to ask). Add the hook that blocks you from starting a second copy of
   a command another pane of this project already runs (e.g. "pnpm dev") and points you to "latm up" instead.
-  Merge into the "hooks" of ~/.claude/settings.json (keep existing hooks):
+  It does nothing outside Lanterm panes. Merge into the "hooks" of ~/.claude/settings.json (keep existing
+  hooks; replace an existing hook that runs latm ... hook):
     %s
 
 STEP 3. You can't load the new tools into this session yourself. Tell the user, in your reply:

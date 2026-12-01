@@ -71,7 +71,7 @@ Newest at the bottom. Each entry: decision, alternatives, why.
 - **Product rules:** the CLI is an extra. Each command maps to something in the UI (e.g. `latm restart` = pane menu **Restart “<command>”**), and interrupting a running command shows a notice over that pane rather than asking.
 
 ## D18. AI agents connect themselves (`latm setup-mcp`); Lanterm never edits agent configs
-- **What:** the user asks their agent to run `latm setup-mcp`. It prints instructions for the agent: the agent's own `mcp add` command for `latm mcp`, an optional hook (only after asking the user), and the rules. The MCP server then hands the rules to the agent in every session as server instructions.
+- **What:** the user asks their agent to run `latm setup-mcp`. It prints instructions for the agent: the agent's own `mcp add` command for `latm mcp`, the Claude Code hook, and the rules. The MCP server then hands the rules to the agent in every session as server instructions.
 - **Considered:** Lanterm registering the server (and hook) in every agent it finds, behind a default-on switch — rejected as too intrusive (writes other apps' settings without being asked); a block added to the global `CLAUDE.md` / `AGENTS.md` (edits prose files the user owns); a line in each repo's AGENTS.md (needs every repo).
 - **Why:** nothing outside Lanterm changes until the user asks for it, in words, to their own agent; the agent knows which agent it is and how its config works, and new agents work through the generic `mcpServers` entry.
 - **Cost:** one sentence from the user per agent; sessions already open see the tools only after a restart.

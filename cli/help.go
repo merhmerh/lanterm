@@ -114,6 +114,6 @@ func init() {
 
 For AI coding agents. Ask your agent (Claude Code, Codex, Gemini CLI, ...) to "run latm setup-mcp":
 it prints the steps for the agent to register Lanterm's MCP server ("latm mcp") itself, plus an
-optional Claude Code hook. Lanterm never edits agent settings on its own. Also: latm help --ai.`
+Claude Code hook. Lanterm never edits agent settings on its own. Also: latm help --ai.`
 	helpTopics["mcp"] = helpTopics["setup-mcp"]
 }

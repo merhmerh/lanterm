@@ -51,7 +51,7 @@ Status legend: ☐ todo · ◐ in progress · ☑ done
 ## M8 — Command line (`latm`) for people and AI agents
 - ☑ M8a: named-pipe server + per-pane tokens (incl. spare PowerShells), Go client + WSL shims, command-line tracking (`lanterm-cmd`), `start`, `new`, `list`, `show`, `rename`, `sleep`, `set-icon`, `panes`, `restart`, `run`, `version`, `help`; pane menu **Restart “<command>”**
 - ☑ M8b: pane names (**Name this pane… / Rename…** in the pane menu, shown in the header, saved), `up` (restart the pane running `<cmd>`, or split and start it), `stop`, `send`, `read`, `split`, `name`, `focus`, `notify`; Settings switch **Make latm available in other terminals** (adds the bin folder to the user PATH); **New project from folder…**
-- ☑ M8c: `latm mcp` (MCP server over stdio, rules as server instructions), `latm setup-mcp` / `latm help --ai` (the agent connects itself; Lanterm writes no agent config, D18), optional Claude Code hook `latm hook` that blocks a second copy of a command another pane runs
+- ☑ M8c: `latm mcp` (MCP server over stdio, rules as server instructions), `latm setup-mcp` / `latm help --ai` (the agent connects itself; Lanterm writes no agent config, D18), Claude Code hook `latm hook` that blocks a second copy of a command another pane runs
 - ☐ Check `latm setup-mcp` with real agents (Claude Code, Codex, Gemini CLI), incl. from WSL
 - ☐ Later: `wait --for <regex>`, `close` (asks in the UI when busy), `delete`, remembering the last command across restarts
 
