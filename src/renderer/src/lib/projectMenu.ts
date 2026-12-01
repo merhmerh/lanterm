@@ -35,7 +35,7 @@ export function projectMenuItems(p: Project, hooks: { rename: () => void; delete
     },
     { separator: true },
     {
-      label: 'Delete project…',
+      label: 'Delete project',
       danger: true,
       action: () => {
         hooks.deleteStart?.();

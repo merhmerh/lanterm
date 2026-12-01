@@ -197,18 +197,21 @@ export async function requestClosePane(project: Project, paneId: string): Promis
   } else closePane(project, paneId);
 }
 
-/** Deletes a project after confirmation (always asked: it removes a saved layout). */
+/**
+ * Deletes a project. Choosing Delete in its menu is deliberate enough, so it only asks when a
+ * command is still running in one of its terminals (never kill work silently).
+ */
 export async function requestDeleteProject(project: Project, onclose?: () => void): Promise<void> {
   const panes = allPanes(project.root);
-  const running = store.awake[project.id] ? panes.length : 0;
-  const busy = running > 0 && (await window.myterm.pty.busy(panes.map((p) => p.id)));
+  const busy = !!store.awake[project.id] && panes.length > 0 && (await window.myterm.pty.busy(panes.map((p) => p.id)));
+  if (!busy) {
+    deleteProject(project.id);
+    onclose?.();
+    return;
+  }
   askConfirm({
     title: `Delete “${project.name}”?`,
-    message: busy
-      ? 'A command is still running in this project. Its terminals will be closed and the layout removed. This can’t be undone.'
-      : running
-        ? `Its ${running} terminal${running === 1 ? '' : 's'} will be closed and the layout removed. This can’t be undone.`
-        : 'Its saved layout will be removed. This can’t be undone.',
+    message: 'A command is still running in this project. Deleting it will stop the command and remove the layout.',
     confirmLabel: 'Delete project',
     danger: true,
     onconfirm: () => deleteProject(project.id),
