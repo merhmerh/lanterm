@@ -3,18 +3,21 @@
   import { sameShell, shellLabel } from '@shared/types';
   import { askConfirm, store, ui } from '../lib/store.svelte';
   import { allPanes } from '../lib/tree';
+  import { monospaceFonts } from '../lib/fonts';
   import Icon from './Icon.svelte';
 
-  // Plain font names in the UI; the CSS font stack is built here.
-  const FONTS = ['Cascadia Mono', 'Cascadia Code', 'Consolas', 'JetBrains Mono', 'Fira Code', 'Courier New', 'Lucida Console'];
+  // Installed monospace fonts by plain name; the CSS font stack is built here.
   const stackFor = (name: string) => `'${name.replace(/'/g, '')}', Consolas, 'Courier New', monospace`;
   /** First family of a CSS font stack, unquoted. */
   const primaryFont = (stack: string) => (stack.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '');
 
   const s = $derived(ui().settings);
   const current = $derived(primaryFont(s.fontFamily));
-  let other = $state(!FONTS.includes(primaryFont(ui().settings.fontFamily)));
-  let otherInput = $state(FONTS.includes(primaryFont(ui().settings.fontFamily)) ? '' : primaryFont(ui().settings.fontFamily));
+  let fonts = $state<string[] | null>(null);
+  void monospaceFonts().then((f) => (fonts = f));
+  // Always offer the current font, even if it isn't detected (e.g. uninstalled since).
+  const options = $derived(fonts === null ? [current] : fonts.includes(current) ? fonts : [current, ...fonts]);
+  let moreBelow = $state(false);
   let dialog: HTMLDivElement;
 
   function close() {
@@ -34,19 +37,20 @@
     } else window.myterm.app.quit();
   }
 
-  function pickFont(v: string) {
-    if (v === '__other') {
-      other = true;
-      return;
-    }
-    other = false;
-    s.fontFamily = stackFor(v);
+  function measure() {
+    if (dialog) moreBelow = dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1;
   }
 
   onMount(() => {
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(dialog);
     const restore = document.activeElement as HTMLElement | null;
     dialog.querySelector<HTMLElement>('#font-select')?.focus();
-    return () => restore?.focus?.();
+    return () => {
+      ro.disconnect();
+      restore?.focus?.();
+    };
   });
 
   function onKey(e: KeyboardEvent) {
@@ -70,7 +74,7 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="backdrop" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label="Settings" bind:this={dialog}>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Settings" bind:this={dialog} onscroll={measure}>
     <div class="head">
       <h2>Settings</h2>
       <button class="icon" title="Close" onclick={close}><Icon name="close" /></button>
@@ -78,20 +82,10 @@
 
     <div class="field">
       <label for="font-select">Font</label>
-      <select id="font-select" value={other ? '__other' : current} onchange={(e) => pickFont(e.currentTarget.value)}>
-        {#each FONTS as f (f)}<option value={f}>{f}</option>{/each}
-        <option value="__other">Other installed font…</option>
+      <select id="font-select" value={current} onchange={(e) => (s.fontFamily = stackFor(e.currentTarget.value))}>
+        {#each options as f (f)}<option value={f}>{f}</option>{/each}
       </select>
-      {#if other}
-        <input
-          placeholder="Font name, e.g. Hack"
-          aria-label="Other font name"
-          bind:value={otherInput}
-          onchange={() => {
-            if (otherInput.trim()) s.fontFamily = stackFor(otherInput.trim());
-          }}
-        />
-      {/if}
+      <span class="help">{fonts === null ? 'Looking for installed monospace fonts…' : `${fonts.length} monospace fonts installed on this PC`}</span>
       <div class="sample" style:font-family={s.fontFamily}>PS C:\&gt; echo "0O 1lI {'{}'} =&gt;"</div>
     </div>
 
@@ -120,19 +114,25 @@
 
     <label class="check">
       <input type="checkbox" bind:checked={s.copyOnSelect} />
-      <span>Copy text as soon as it is selected</span>
+      <span>
+        Copy on select
+        <span class="help">Selecting text in a terminal copies it right away — no Ctrl+C needed. Right-click pastes.</span>
+      </span>
     </label>
 
     <label class="check">
       <input type="checkbox" bind:checked={s.startWithWindows} />
-      <span>Start with Windows (hidden in the tray)</span>
+      <span>
+        Start with Windows
+        <span class="help">Starts hidden in the tray when you sign in, so myterm opens instantly.</span>
+      </span>
     </label>
 
     <p class="note">
       Closing the window (✕) keeps myterm running in the tray. Your projects, splits, shells and folders are saved automatically.
     </p>
 
-    <div class="actions">
+    <div class="actions" class:more={moreBelow}>
       <button class="text danger" onclick={quit}>Quit myterm</button>
       <button class="primary" onclick={close}>Done</button>
     </div>
@@ -152,6 +152,7 @@
     justify-content: center;
   }
   .dialog {
+    user-select: none;
     width: 420px;
     max-width: calc(100vw - 32px);
     max-height: calc(100vh - var(--titlebar-h) - 24px);
@@ -224,8 +225,22 @@
   }
   .check {
     display: flex;
-    gap: 8px;
-    align-items: center;
+    gap: 9px;
+    align-items: flex-start;
+    cursor: pointer;
+  }
+  .check input {
+    margin: 2px 0 0;
+  }
+  .check > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .help {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
   }
   .note {
     margin: 0;
@@ -238,9 +253,12 @@
     bottom: 0;
     padding: 8px 0 16px;
     background: var(--menu-bg);
-    /* Hints that content continues above when the dialog scrolls in short windows. */
-    box-shadow: 0 -10px 12px -8px rgba(0, 0, 0, 0.6);
+    border-top: 1px solid transparent;
     display: flex;
     justify-content: space-between;
+  }
+  /* Only when the dialog scrolls (short windows): a line shows there is more above the buttons. */
+  .actions.more {
+    border-top-color: var(--border-strong);
   }
 </style>

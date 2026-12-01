@@ -100,6 +100,7 @@
       <span class="project-name no-drag" title="Project: {project.name}" style:--pc={project.color ?? null}>{project.name}</span>
       <span class="crumb" aria-hidden="true">›</span>
     {/if}
+    {#if active && !onlyPane}<span class="marker" title="Active pane"></span>{/if}
     <span class="shell no-drag" class:wsl={pane.shell.type === 'wsl'} title={shellLabel(pane.shell)}
       ><span class="long">{shellLabel(pane.shell)}</span><span class="short">{shellShort(pane.shell)}</span></span
     >
@@ -156,7 +157,16 @@
   }
   .active .header {
     color: var(--fg);
-    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  /* Active pane (only marked when there are several): accent dot before the shell name. */
+  .marker {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+    margin-right: 1px;
   }
   .shell {
     flex: 0 0 auto;
