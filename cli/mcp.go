@@ -1,8 +1,10 @@
 package main
 
 // `latm mcp`: an MCP server over stdio (JSON-RPC 2.0, one message per line) for AI coding agents.
-// The agent starts it from inside a Lanterm pane, so it inherits that pane's LANTERM_TOKEN and every
-// tool acts as that pane, exactly like the CLI (same pipe ops, same rules and refusals).
+// Started from inside a Lanterm pane, it inherits that pane's LANTERM_TOKEN and every tool acts as
+// that pane, exactly like the CLI (same pipe ops, same rules and refusals). Started anywhere else
+// (an agent in another app), it offers the read-only tools, or all of them when the user turned on
+// "Let apps outside Lanterm control panes"; its working folder then picks the project.
 // Set up by the agent itself: see `latm setup-mcp`.
 
 import (
@@ -13,23 +15,39 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 )
 
 // aiRules: what an agent must know. Sent as the MCP server's instructions and printed by setup-mcp.
-const aiRules = `You are running in a Lanterm pane. Lanterm is the terminal app the user works in: projects in a sidebar,
-each with split panes (PowerShell, cmd or WSL shells). The user can see every pane.
+// inside: the agent runs in a Lanterm pane; else it runs in another app and may control panes.
+func aiRules(inside bool) string {
+	intro := "You are running in a Lanterm pane. Lanterm is the terminal app the user works in: projects in a sidebar,\n" +
+		"each with split panes (PowerShell, cmd or WSL shells). The user can see every pane."
+	newPane := "opens a new pane next to yours"
+	paneAlone := `inside a pane "pane" alone means
+  this project`
+	if !inside {
+		intro = "Lanterm is the terminal app the user works in (a Windows app): projects in a sidebar, each with split\n" +
+			"panes (PowerShell, cmd or WSL shells). The user can see every pane. You are not in a Lanterm pane, but the\n" +
+			"user lets you control them. Your working folder picks the project: the one with a pane in this folder\n" +
+			"(\"panes\" shows it; if none matches, name the project)."
+		newPane = "opens a new pane in the project"
+		paneAlone = `"pane" alone means the project of
+  your working folder`
+	}
+	return intro + `
 
 Rules:
 - Never start a dev server, watcher or other long-running command yourself (no "pnpm dev", "npm run dev",
   "docker compose up", ... in your own shell or in the background). Use the "up" tool (or ` + "`latm up \"<command>\"`" + `):
-  it restarts the pane that already runs that command, or opens a new pane next to yours and starts it
+  it restarts the pane that already runs that command, or ` + newPane + ` and starts it
   there, where the user can see it. "Restart the dev server" means up/restart, never a second copy.
 - To see a server's output or errors, use "read" with last_command=true (or ` + "`latm read <pane> --last-command`" + `).
-- Use "panes" to see what runs where. Panes are addressed "project:pane"; inside a pane "pane" alone means
-  this project. A pane is a short id, a name ("dev server"), or the command it runs ("pnpm dev").
+- Use "panes" to see what runs where. Panes are addressed "project:pane"; ` + paneAlone + `. A pane is a short id, a name ("dev server"), or the command it runs ("pnpm dev").
 - Don't type into or stop panes the user is working in unless asked. "run" refuses busy panes; "send" types
   raw text (e.g. answering a y/n question).
 Every tool also exists as a command: run ` + "`latm help`" + ` in your shell.`
+}
 
 type rpcMsg struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -57,7 +75,13 @@ func obj(props map[string]any, required ...string) map[string]any {
 func strP(desc string) map[string]any  { return map[string]any{"type": "string", "description": desc} }
 func boolP(desc string) map[string]any { return map[string]any{"type": "boolean", "description": desc} }
 
-const targetDesc = `Pane: "project:pane" or, in this project, just "pane". Each part is a short id, a name, or for panes the command it runs or ran last (e.g. "pnpm dev"). Leave out for this pane.`
+func targetDescFor(inside bool) string {
+	const parts = `Each part is a short id, a name, or for panes the command it runs or ran last (e.g. "pnpm dev").`
+	if inside {
+		return `Pane: "project:pane" or, in this project, just "pane". ` + parts + ` Leave out for this pane.`
+	}
+	return `Pane: "project:pane", or just "pane" in the project of your working folder. ` + parts
+}
 
 // pick copies MCP argument names to pipe-op argument names (only those given).
 func pick(a map[string]any, names map[string]string) map[string]any {
@@ -84,12 +108,13 @@ func opTool(op string, names map[string]string) func(map[string]any) (string, er
 	}
 }
 
-func tools() []tool {
+func tools(inside bool) []tool {
+	targetDesc := targetDescFor(inside)
 	return []tool{
 		{
 			Name: "up",
 			Description: "Start or restart a dev server, watcher or other long-running command in its own pane where the user can see it. " +
-				"Restarts the pane (in this project) that runs the command, ran it last, or is named after it; otherwise opens a new pane next to this one and starts it there. " +
+				"Restarts the pane (in this project) that runs the command, ran it last, or is named after it; otherwise opens a new pane in the project and starts it there. " +
 				"ALWAYS use this instead of running such commands yourself.",
 			InputSchema: obj(map[string]any{
 				"command": strP(`The command, e.g. "pnpm dev".`),
@@ -193,14 +218,27 @@ func tools() []tool {
 
 func inPane() bool { return os.Getenv("LANTERM_TOKEN") != "" }
 
+// outsideControl: the user turned on "Let apps outside Lanterm control panes" (false when Lanterm
+// isn't running or is older).
+func outsideControl() bool {
+	data, err := call("version", nil, 3*time.Second)
+	if err != nil {
+		return false
+	}
+	return decode[struct {
+		OutsideControl bool `json:"outsideControl"`
+	}](data).OutsideControl
+}
+
 func cmdMCP(args []string) error {
 	if len(args) > 0 {
 		return usageErr("usage: latm mcp   (an MCP server on stdin/stdout, started by an AI agent; see `latm setup-mcp`)")
 	}
-	all := tools()
+	inside := inPane()
+	control := inside || outsideControl()
 	var avail []tool
-	for _, t := range all {
-		if t.outside || inPane() {
+	for _, t := range tools(inside) {
+		if t.outside || control {
 			avail = append(avail, t)
 		}
 	}
@@ -208,10 +246,11 @@ func cmdMCP(args []string) error {
 	for _, t := range avail {
 		byName[t.Name] = t
 	}
-	instructions := aiRules
-	if !inPane() {
+	instructions := aiRules(inside)
+	if !control {
 		instructions = "This agent is not running inside a Lanterm pane, so only list, panes and read are available. " +
-			"Start the agent in a Lanterm pane to restart dev servers and control panes."
+			"To restart dev servers and control panes, the user can turn on \"Let apps outside Lanterm control panes\" in " +
+			"Lanterm's Settings (Command line), then restart this agent; or start the agent in a Lanterm pane."
 	}
 
 	var mu sync.Mutex

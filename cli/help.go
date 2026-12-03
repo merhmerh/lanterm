@@ -47,12 +47,14 @@ Targets
   project:pane   e.g. web:"dev server", web:7c21aa, 3f9a1c:"pnpm dev"
   Each part is a short id (any unique prefix of 4+ characters), a name, or for panes
   the command it is running or ran last. Inside a Lanterm pane, "pane" alone looks in
-  this pane's project, and no target means this pane. Run "latm list" and "latm panes".
+  this pane's project, and no target means this pane. Outside Lanterm, "pane" alone looks in
+  the project with a pane in the current folder. Run "latm list" and "latm panes".
 
 Output and exit codes
   --json prints machine-readable output. Exit codes: 0 ok, 1 error, 2 not found or
   ambiguous, 3 Lanterm not running, 4 refused (e.g. typing into a busy pane, or a
-  command that only works inside a Lanterm pane).
+  command that only works inside a Lanterm pane, unless Lanterm's Settings let apps
+  outside Lanterm control panes).
 `
 
 var helpTopics = map[string]string{
@@ -97,7 +99,7 @@ Types the text into the pane exactly as given (no Enter unless --enter), e.g.
 Use "latm run" to run a command and "latm stop" to interrupt one.`,
 	"panes": `latm panes [project] [--all]
 
-Lists the panes of a project (default: this pane's project, or all projects outside Lanterm;
+Lists the panes of a project (default: this pane's project; outside Lanterm the project with a pane in this folder, else all;
 --all: every project). STATUS is prompt, running, starting, exited or stopped (project asleep).`,
 }
 

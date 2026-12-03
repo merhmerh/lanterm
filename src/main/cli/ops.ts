@@ -23,7 +23,10 @@ import {
 
 export const PROTOCOL = 1;
 
-/** Commands allowed from outside a Lanterm pane (no LANTERM_TOKEN): nothing that types or stops. */
+/**
+ * Commands allowed from outside a Lanterm pane (no LANTERM_TOKEN): nothing that types or stops.
+ * Settings → "Let apps outside Lanterm control panes" (`outsideControl`) lifts this.
+ */
 const OUTSIDE_OK = new Set(['version', 'list', 'panes', 'read', 'new', 'show', 'focus', 'set-icon']);
 
 const READY_MS = 20_000;
@@ -45,12 +48,17 @@ export class CliOps {
   constructor(private d: OpsDeps) {}
 
   async run(op: string, args: Args, caller: Caller): Promise<unknown> {
-    if (!caller.paneId && !OUTSIDE_OK.has(op)) {
-      throw new CliError(`\`latm ${op}\` only works inside a Lanterm pane (it types into or stops terminals).`, CODE.refused);
+    const outsideControl = this.d.state().settings.outsideControl;
+    if (!caller.paneId && !OUTSIDE_OK.has(op) && !outsideControl) {
+      throw new CliError(
+        `\`latm ${op}\` types into or stops terminals, so it only works inside a Lanterm pane, or after turning on ` +
+          `"Let apps outside Lanterm control panes" in Lanterm's Settings → Command line.`,
+        CODE.refused,
+      );
     }
     switch (op) {
       case 'version':
-        return { version: this.d.version, protocol: PROTOCOL };
+        return { version: this.d.version, protocol: PROTOCOL, outsideControl };
       case 'list':
         return this.list(caller);
       case 'panes':
@@ -573,8 +581,9 @@ export class CliOps {
     void this.d.renderer.call('notice', { paneId, text }).catch(() => {});
   }
 
-  /** " from <project>" when the caller is in another project (or outside Lanterm). */
+  /** " from <project>" when the caller is in another project, " from outside Lanterm" for an outside app. */
   private fromLabel(caller: Caller, target: Project): string {
+    if (!caller.paneId) return ' from outside Lanterm';
     if (caller.projectId === target.id) return '';
     const p = caller.projectId ? this.d.state().projects.find((x) => x.id === caller.projectId) : undefined;
     return p ? ` from ${projectLabel(p)}` : '';
@@ -582,7 +591,30 @@ export class CliOps {
 }
 
 export function callerFor(state: AppState, paneId: string | null, cwd: string, distro: string | null): Caller {
-  return { paneId, projectId: paneId ? (projectOfPane(state, paneId)?.id ?? null) : null, cwd, distro };
+  const projectId = paneId ? (projectOfPane(state, paneId)?.id ?? null) : projectForFolder(state, cwd, distro);
+  return { paneId, projectId, cwd, distro };
+}
+
+/**
+ * A caller outside Lanterm (e.g. an agent in another app) belongs to the project with a pane in its
+ * folder: the pane's folder is the caller's folder or contains it (closest wins), else lies inside it.
+ */
+function projectForFolder(state: AppState, cwd: string, distro: string | null): string | null {
+  const dir = windowsDir({ shell: distro ? { type: 'wsl', distro } : { type: 'cmd' }, cwd });
+  if (!dir) return null;
+  const key = normDir(dir);
+  let best: { id: string; score: number } | null = null;
+  for (const p of state.projects) {
+    if (p.scratch) continue;
+    for (const pane of panesOf(p.root)) {
+      const d = normDir(windowsDir({ shell: pane.shell, cwd: pane.cwd }) ?? '');
+      if (!d) continue;
+      // Containing folders score by length (closer = longer); folders inside the caller's score lower.
+      const score = key === d || key.startsWith(d + '\\') ? 10_000 + d.length : d.startsWith(key + '\\') ? 5_000 - d.length : 0;
+      if (score > (best?.score ?? 0)) best = { id: p.id, score };
+    }
+  }
+  return best?.id ?? null;
 }
 
 function findPaneById(state: AppState, paneId: string): Pane | undefined {
@@ -602,7 +634,7 @@ async function isDir(dir: string): Promise<boolean> {
 }
 
 function normDir(dir: string): string {
-  return dir.replace(/[\\/]+$/, '').toLowerCase();
+  return dir.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
 }
 
 function clip(s: string, n = 40): string {

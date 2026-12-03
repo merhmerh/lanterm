@@ -191,6 +191,21 @@
           </div>
           <Switch id="cli-path" label="Make latm available in other terminals" checked={!!cliOnPath} onchange={(v) => !cliBusy && setCliOnPath(v)} />
         </div>
+        <div class="row">
+          <div class="stack">
+            <label for="outside-control">Let apps outside Lanterm control panes</label>
+            <span class="note"
+              >For AI agents running in other apps. They can restart, stop, run commands in and type into your panes, not only read them.
+              Any program on this PC can then do the same.</span
+            >
+          </div>
+          <Switch
+            id="outside-control"
+            label="Let apps outside Lanterm control panes"
+            checked={s.outsideControl}
+            onchange={(v) => (s.outsideControl = v)}
+          />
+        </div>
       </div>
 
       <h2>Updates</h2>

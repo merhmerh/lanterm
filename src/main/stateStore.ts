@@ -21,6 +21,7 @@ function defaultSettings(): Settings {
     fontSize: 14,
     startWithWindows: true,
     autoUpdate: true,
+    outsideControl: false,
     defaultShell: defaultShell(),
     sidebarWidth: 220,
     sidebarCollapsed: false,
@@ -144,6 +145,7 @@ export function validateState(raw: unknown): AppState | null {
     fontSize: typeof s['fontSize'] === 'number' && s['fontSize'] >= 6 && s['fontSize'] <= 72 ? s['fontSize'] : d.fontSize,
     startWithWindows: typeof s['startWithWindows'] === 'boolean' ? s['startWithWindows'] : d.startWithWindows,
     autoUpdate: typeof s['autoUpdate'] === 'boolean' ? s['autoUpdate'] : d.autoUpdate,
+    outsideControl: typeof s['outsideControl'] === 'boolean' ? s['outsideControl'] : d.outsideControl,
     defaultShell: validShell(s['defaultShell']) ?? d.defaultShell,
     sidebarWidth:
       typeof s['sidebarWidth'] === 'number' && Number.isFinite(s['sidebarWidth'])

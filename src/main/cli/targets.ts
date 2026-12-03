@@ -19,6 +19,7 @@ export class CliError extends Error {
 /** Who is calling: the pane whose LANTERM_TOKEN came with the request (null = outside Lanterm). */
 export interface Caller {
   paneId: string | null;
+  /** The pane's project; outside Lanterm, the project with a pane in the caller's folder (or null). */
   projectId: string | null;
   /** The caller's folder: a Windows path, or a Linux path when `distro` is set. */
   cwd: string;

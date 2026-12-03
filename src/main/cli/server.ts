@@ -3,7 +3,8 @@
 //   → {"v":1,"op":"restart","args":{...},"token":"<LANTERM_TOKEN>","cwd":"...","distro":"Ubuntu"}
 //   ← {"ok":true,"data":...} | {"ok":false,"error":"...","code":2}
 // The token says which pane is calling; without one (outside Lanterm) only read-only commands and
-// `new` / `show` are allowed (see ops.ts). The client is cli/ (Go). See docs/decisions.md D17.
+// `new` / `show` are allowed, unless the user turned on Settings → "Let apps outside Lanterm control
+// panes" (see ops.ts). The client is cli/ (Go). See docs/decisions.md D17.
 import { createServer, type Server, type Socket } from 'node:net';
 import type { AppState } from '@shared/types';
 import type { PtyManager } from '../ptyManager';

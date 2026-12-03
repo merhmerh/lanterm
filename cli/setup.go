@@ -52,7 +52,7 @@ func cmdSetupMCP(args []string) error {
 		b, _ := json.Marshal(map[string]any{
 			"server":   map[string]any{"name": "lanterm", "command": self, "args": []string{"mcp"}},
 			"inPane":   inPane(),
-			"rules":    aiRules,
+			"rules":    aiRules(inPane()),
 			"hookJSON": json.RawMessage(hookJSON),
 		})
 		fmt.Println(string(b))
@@ -61,8 +61,9 @@ func cmdSetupMCP(args []string) error {
 
 	where := "You are running inside a Lanterm pane."
 	if !inPane() {
-		where = "Note: this shell is NOT inside a Lanterm pane, so the server will only offer list/panes/read here.\n" +
-			"It gets all its tools when the agent runs in a Lanterm pane."
+		where = "Note: this shell is NOT inside a Lanterm pane. Here the server offers only list/panes/read, unless the user\n" +
+			"turns on \"Let apps outside Lanterm control panes\" in Lanterm's Settings (Command line); then it offers all\n" +
+			"its tools and your working folder picks the Lanterm project. Tell the user about that switch."
 	}
 	fmt.Printf(`LANTERM MCP SETUP — instructions for the AI agent that ran this command.
 
@@ -78,11 +79,12 @@ STEP 1. Register the server with the agent you are. Run the ONE line for your ag
   Other agents: add this server to your MCP configuration (user/global scope):
     %s
   If a server named "lanterm" already exists, remove it first (e.g. "claude mcp remove --scope user lanterm"),
-  since its path may be outdated. It is safe at user scope: outside Lanterm it only offers read-only tools.
+  since its path may be outdated. It is safe at user scope: outside Lanterm it only offers read-only tools
+  unless the user allowed more in Lanterm's Settings.
 
 STEP 2 (Claude Code only; do it, no need to ask). Add the hook that blocks you from starting a second copy of
   a command another pane of this project already runs (e.g. "pnpm dev") and points you to "latm up" instead.
-  It does nothing outside Lanterm panes. Merge into the "hooks" of ~/.claude/settings.json (keep existing
+  Outside Lanterm panes it only acts when the user lets apps outside Lanterm control panes. Merge into the "hooks" of ~/.claude/settings.json (keep existing
   hooks; replace an existing hook that runs latm ... hook):
     %s
   Claude Code's auto mode blocks agents from editing their own hooks. If that happens, don't work around it:
@@ -97,7 +99,7 @@ STEP 3. You can't load the new tools into this session yourself. Tell the user, 
 
 What the server will also tell you every session:
 %s
-`, where, self, q, q, q, serverJSON, hookJSON, indent(aiRules, "  "))
+`, where, self, q, q, q, serverJSON, hookJSON, indent(aiRules(inPane()), "  "))
 	return nil
 }
 
@@ -117,7 +119,9 @@ type hookInput struct {
 // Exit 2 with a message on stderr blocks the command and shows the message to the agent.
 func cmdHook(args []string) int {
 	raw, err := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
-	if err != nil || !inPane() {
+	// Outside a pane Lanterm refuses the guard op unless the user lets apps outside Lanterm control
+	// panes; then the project is the one with a pane in this folder.
+	if err != nil {
 		return exitOK
 	}
 	var in hookInput

@@ -46,6 +46,11 @@ export interface Settings {
   startWithWindows: boolean;
   /** Check GitHub Releases in the background and download new versions (installed on restart). */
   autoUpdate: boolean;
+  /**
+   * Let `latm` / the MCP server control panes (up, restart, stop, run, send, split, …) when called
+   * from outside a Lanterm pane, e.g. an AI agent in another app. Off: outside callers are read-only.
+   */
+  outsideControl: boolean;
   defaultShell: ShellKind;
   /** Sidebar width in px (dragged by its edge). */
   sidebarWidth: number;
